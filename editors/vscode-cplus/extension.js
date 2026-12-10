@@ -11,6 +11,13 @@ const CPLUS_KEYWORDS = [
   "__CPLUS__"
 ];
 
+const STD_HEADERS = [
+  "stdio.h", "stdlib.h", "stdint.h", "stddef.h", "stdbool.h",
+  "string.h", "math.h", "limits.h", "float.h", "errno.h",
+  "ctype.h", "time.h", "assert.h", "inttypes.h", "unistd.h",
+  "fcntl.h", "pthread.h"
+];
+
 const HOVER_DOCS = {
   "@embed": "**`@embed Base;`** — Embeds `Base` contiguously at offset 0 in top-to-bottom order, promotes fields, grants `friend` access to `protected:` members, and enables `Outer* -> Base*` upcasting.",
   "__CPLUS__": "**`__CPLUS__`** (`202612L`) — Predefined macro enabled in `clang+`, `c+`, and `clang++ -fcplus`.",
@@ -23,49 +30,61 @@ const HOVER_DOCS = {
 
 function indexSymbolsFromText(text, uri) {
   const symbols = [];
+  const scopes = new Map();
   const lines = text.split(/\r?\n/);
+
+  const addScopeMember = (scopeName, member) => {
+    if (!scopes.has(scopeName)) scopes.set(scopeName, []);
+    scopes.get(scopeName).push(member);
+  };
+
+  let curScope = null;
+  let scopeDepth = 0;
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
+
+    if ((m = line.match(/^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/))) {
+      curScope = m[1];
+      scopeDepth = 1;
+      symbols.push({ name: m[1], kind: vscode.SymbolKind.Namespace, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
+      continue;
+    }
+    if ((m = line.match(/^\s*enum\s+(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\{(.*)$/))) {
+      const enumName = m[1];
+      symbols.push({ name: enumName, kind: vscode.SymbolKind.Enum, detail: line.trim(), uri, line: i, col: line.indexOf(enumName) });
+      const body = m[2];
+      for (const item of body.split(",")) {
+        const em = item.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)/);
+        if (em) addScopeMember(enumName, { name: em[1], kind: vscode.CompletionItemKind.EnumMember, detail: enumName });
+      }
+      if (!line.includes("}")) {
+        curScope = enumName;
+        scopeDepth = 1;
+      }
+      continue;
+    }
+
+    if (curScope) {
+      for (const ch of line) {
+        if (ch === "{") scopeDepth++;
+        else if (ch === "}") scopeDepth--;
+      }
+      if (scopeDepth <= 0) {
+        curScope = null;
+        scopeDepth = 0;
+        continue;
+      }
+    }
+
     if ((m = line.match(/^\s*(?:template\s*<[^>]+>\s*)?(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      symbols.push({
-        name: m[1],
-        kind: vscode.SymbolKind.Struct,
-        detail: line.trim(),
-        uri,
-        line: i,
-        col: line.indexOf(m[1])
-      });
-    } else if ((m = line.match(/^\s*enum\s+(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      symbols.push({
-        name: m[1],
-        kind: vscode.SymbolKind.Enum,
-        detail: line.trim(),
-        uri,
-        line: i,
-        col: line.indexOf(m[1])
-      });
-    } else if ((m = line.match(/^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      symbols.push({
-        name: m[1],
-        kind: vscode.SymbolKind.Namespace,
-        detail: line.trim(),
-        uri,
-        line: i,
-        col: line.indexOf(m[1])
-      });
+      symbols.push({ name: m[1], kind: vscode.SymbolKind.Struct, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
     } else if ((m = line.match(/^\s*concept\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      symbols.push({
-        name: m[1],
-        kind: vscode.SymbolKind.Interface,
-        detail: line.trim(),
-        uri,
-        line: i,
-        col: line.indexOf(m[1])
-      });
+      symbols.push({ name: m[1], kind: vscode.SymbolKind.Interface, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
     } else if ((m = line.match(/^\s*(?:friend\s+|constexpr\s+|consteval\s+|static\s+|inline\s+)*[A-Za-z_][A-Za-z0-9_:<>*&\s]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:;|{)/))) {
       if (m[1] !== "if" && m[1] !== "for" && m[1] !== "while" && m[1] !== "switch") {
-        symbols.push({
+        const sym = {
           name: m[1],
           kind: vscode.SymbolKind.Function,
           detail: line.trim().replace(/\s*\{$/, ""),
@@ -73,16 +92,25 @@ function indexSymbolsFromText(text, uri) {
           uri,
           line: i,
           col: line.indexOf(m[1])
-        });
+        };
+        symbols.push(sym);
+        if (curScope) {
+          addScopeMember(curScope, { name: sym.name, kind: vscode.CompletionItemKind.Function, detail: sym.detail, params: sym.params });
+        }
       }
+    } else if (curScope) {
+      const em = line.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|,|$)/);
+      if (em) addScopeMember(curScope, { name: em[1], kind: vscode.CompletionItemKind.EnumMember, detail: curScope });
     }
   }
-  return symbols;
+  return { symbols, scopes };
 }
 
-function collectProjectSymbols(document) {
-  const all = indexSymbolsFromText(document.getText(), document.uri);
-  const dir = path.dirname(document.fileName);
+function collectProjectData(document) {
+  const res = indexSymbolsFromText(document.getText(), document.uri);
+  const allSymbols = [...res.symbols];
+  const allScopes = new Map(res.scopes);
+  const dir = document.isUntitled ? process.cwd() : path.dirname(document.fileName);
   const incRe = /^\s*#\s*include\s*"([^"]+)"/gm;
   let m;
   while ((m = incRe.exec(document.getText())) !== null) {
@@ -90,40 +118,16 @@ function collectProjectSymbols(document) {
     if (fs.existsSync(incPath)) {
       try {
         const content = fs.readFileSync(incPath, "utf8");
-        all.push(...indexSymbolsFromText(content, vscode.Uri.file(incPath)));
+        const inc = indexSymbolsFromText(content, vscode.Uri.file(incPath));
+        allSymbols.push(...inc.symbols);
+        for (const [k, v] of inc.scopes.entries()) {
+          if (!allScopes.has(k)) allScopes.set(k, []);
+          allScopes.get(k).push(...v);
+        }
       } catch (_) {}
     }
   }
-  return all;
-}
-
-function runDiagnostics(doc, collection) {
-  if (doc.languageId !== "cplus" || doc.isUntitled) return;
-  const cfg = vscode.workspace.getConfiguration("cplus");
-  if (!cfg.get("diagnostics.enable", true)) {
-    collection.delete(doc.uri);
-    return;
-  }
-  const compiler = cfg.get("compilerPath", "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+");
-  execFile(compiler, ["-fsyntax-only", doc.fileName], (_err, _stdout, stderr) => {
-    const diags = [];
-    const text = stderr || "";
-    const re = /^(.+?):(\d+):(\d+):\s+(error|warning|note):\s+(.*)$/gm;
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      if (m[1] !== doc.fileName) continue;
-      const line = Math.max(0, parseInt(m[2], 10) - 1);
-      const col = Math.max(0, parseInt(m[3], 10) - 1);
-      const sev = m[4] === "error"
-        ? vscode.DiagnosticSeverity.Error
-        : m[4] === "warning"
-          ? vscode.DiagnosticSeverity.Warning
-          : vscode.DiagnosticSeverity.Information;
-      const range = new vscode.Range(line, col, line, col + 1);
-      diags.push(new vscode.Diagnostic(range, m[5], sev));
-    }
-    collection.set(doc.uri, diags);
-  });
+  return { symbols: allSymbols, scopes: allScopes };
 }
 
 function parseClangCompletions(stdout) {
@@ -184,6 +188,40 @@ function getClangCompletions(document, position) {
   });
 }
 
+function runDiagnostics(doc, collection) {
+  if (doc.languageId !== "cplus" || doc.isUntitled) return;
+  const cfg = vscode.workspace.getConfiguration("cplus");
+  if (!cfg.get("diagnostics.enable", true)) {
+    collection.delete(doc.uri);
+    return;
+  }
+  const compiler = cfg.get("compilerPath", "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+");
+  const dir = path.dirname(doc.fileName);
+  const args = ["-fsyntax-only", "-I", dir, "-x", "c++", "-std=c++20", "-fcplus", "-D__CPLUS__=202612L", "-"];
+  const child = execFile(compiler, args, (_err, _stdout, stderr) => {
+    const diags = [];
+    const text = stderr || "";
+    const re = /^<stdin>:(\d+):(\d+):\s+(error|warning|note):\s+(.*)$/gm;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const line = Math.max(0, parseInt(m[1], 10) - 1);
+      const col = Math.max(0, parseInt(m[2], 10) - 1);
+      const sev = m[3] === "error"
+        ? vscode.DiagnosticSeverity.Error
+        : m[3] === "warning"
+          ? vscode.DiagnosticSeverity.Warning
+          : vscode.DiagnosticSeverity.Information;
+      const range = new vscode.Range(line, col, line, col + 1);
+      diags.push(new vscode.Diagnostic(range, m[4], sev));
+    }
+    collection.set(doc.uri, diags);
+  });
+  if (child.stdin) {
+    child.stdin.write(doc.getText());
+    child.stdin.end();
+  }
+}
+
 function activate(context) {
   const diags = vscode.languages.createDiagnosticCollection("cplus");
   context.subscriptions.push(diags);
@@ -192,12 +230,45 @@ function activate(context) {
     "cplus",
     {
       async provideCompletionItems(document, position) {
-        const items = await getClangCompletions(document, position);
         const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
-        if (/(?:->|\.|::)\s*[A-Za-z0-9_]*$/.test(linePrefix)) {
+
+        // #include "..." or #include <...> completion
+        if (/^\s*#\s*include\s*"[^"]*$/.test(linePrefix)) {
+          const dir = document.isUntitled ? process.cwd() : path.dirname(document.fileName);
+          try {
+            return fs.readdirSync(dir)
+              .filter((f) => f.endsWith(".h+") || f.endsWith(".h"))
+              .map((f) => new vscode.CompletionItem(f, vscode.CompletionItemKind.File));
+          } catch (_) {
+            return [];
+          }
+        }
+        if (/^\s*#\s*include\s*<[^>]*$/.test(linePrefix)) {
+          return STD_HEADERS.map((h) => new vscode.CompletionItem(h, vscode.CompletionItemKind.File));
+        }
+
+        const items = await getClangCompletions(document, position);
+        const seen = new Set(items.map((i) => i.label));
+
+        // Scope-aware :: completion (merge clang+ + indexed namespace/enum members)
+        const scopeMatch = linePrefix.match(/([A-Za-z_][A-Za-z0-9_]*)::\s*[A-Za-z0-9_]*$/);
+        if (scopeMatch) {
+          const { scopes } = collectProjectData(document);
+          for (const mem of scopes.get(scopeMatch[1]) || []) {
+            if (!seen.has(mem.name)) {
+              seen.add(mem.name);
+              const item = new vscode.CompletionItem(mem.name, mem.kind);
+              item.detail = mem.detail;
+              items.push(item);
+            }
+          }
           return items;
         }
-        const seen = new Set(items.map((i) => i.label));
+
+        // Member access (. or ->): return only clang+ semantic completions
+        if (/(?:->|\.)\s*[A-Za-z0-9_]*$/.test(linePrefix)) {
+          return items;
+        }
 
         if (!seen.has("@embed")) {
           const embedItem = new vscode.CompletionItem("@embed", vscode.CompletionItemKind.Keyword);
@@ -214,7 +285,8 @@ function activate(context) {
           }
         }
 
-        for (const sym of collectProjectSymbols(document)) {
+        const { symbols } = collectProjectData(document);
+        for (const sym of symbols) {
           if (!seen.has(sym.name)) {
             seen.add(sym.name);
             const item = new vscode.CompletionItem(
@@ -232,7 +304,7 @@ function activate(context) {
         return items;
       }
     },
-    "@", ":", ".", ">"
+    "@", ":", ".", ">", "\"", "<"
   );
 
   const hoverProvider = vscode.languages.registerHoverProvider("cplus", {
@@ -243,7 +315,7 @@ function activate(context) {
       if (HOVER_DOCS[word]) {
         return new vscode.Hover(new vscode.MarkdownString(HOVER_DOCS[word]), range);
       }
-      const sym = collectProjectSymbols(document).find((s) => s.name === word);
+      const sym = collectProjectData(document).symbols.find((s) => s.name === word);
       if (sym) {
         return new vscode.Hover(new vscode.MarkdownString("```cplus\n" + sym.detail + "\n```"), range);
       }
@@ -253,7 +325,7 @@ function activate(context) {
 
   const symbolProvider = vscode.languages.registerDocumentSymbolProvider("cplus", {
     provideDocumentSymbols(document) {
-      return indexSymbolsFromText(document.getText(), document.uri).map((s) => {
+      return indexSymbolsFromText(document.getText(), document.uri).symbols.map((s) => {
         const pos = new vscode.Position(s.line, Math.max(0, s.col));
         const range = new vscode.Range(pos, pos);
         return new vscode.DocumentSymbol(s.name, s.detail, s.kind, range, range);
@@ -263,10 +335,18 @@ function activate(context) {
 
   const defProvider = vscode.languages.registerDefinitionProvider("cplus", {
     provideDefinition(document, position) {
+      const lineText = document.lineAt(position.line).text;
+      const incMatch = lineText.match(/^\s*#\s*include\s*"([^"]+)"/);
+      if (incMatch && !document.isUntitled) {
+        const incPath = path.resolve(path.dirname(document.fileName), incMatch[1]);
+        if (fs.existsSync(incPath)) {
+          return new vscode.Location(vscode.Uri.file(incPath), new vscode.Position(0, 0));
+        }
+      }
       const range = document.getWordRangeAtPosition(position, /[A-Za-z_][A-Za-z0-9_]*/);
       if (!range) return null;
       const word = document.getText(range);
-      const sym = collectProjectSymbols(document).find((s) => s.name === word);
+      const sym = collectProjectData(document).symbols.find((s) => s.name === word);
       if (!sym) return null;
       return new vscode.Location(sym.uri, new vscode.Position(sym.line, Math.max(0, sym.col)));
     }
@@ -279,7 +359,7 @@ function activate(context) {
         const lineText = document.lineAt(position.line).text.slice(0, position.character);
         const m = lineText.match(/([A-Za-z_][A-Za-z0-9_]*)\s*\(([^()]*)$/);
         if (!m) return null;
-        const sym = collectProjectSymbols(document).find(
+        const sym = collectProjectData(document).symbols.find(
           (s) => s.name === m[1] && s.kind === vscode.SymbolKind.Function
         );
         if (!sym) return null;
@@ -310,6 +390,7 @@ function activate(context) {
     }
   });
 
+  let timer = null;
   context.subscriptions.push(
     completionProvider,
     hoverProvider,
@@ -318,7 +399,12 @@ function activate(context) {
     sigProvider,
     fmtProvider,
     vscode.workspace.onDidOpenTextDocument((d) => runDiagnostics(d, diags)),
-    vscode.workspace.onDidSaveTextDocument((d) => runDiagnostics(d, diags))
+    vscode.workspace.onDidSaveTextDocument((d) => runDiagnostics(d, diags)),
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      if (e.document.languageId !== "cplus") return;
+      clearTimeout(timer);
+      timer = setTimeout(() => runDiagnostics(e.document, diags), 400);
+    })
   );
 
   for (const d of vscode.workspace.textDocuments) {
