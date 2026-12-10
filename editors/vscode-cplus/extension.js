@@ -533,15 +533,59 @@ function activate(context) {
 
   const hoverProvider = vscode.languages.registerHoverProvider("cplus", {
     provideHover(document, position) {
+      const opRange = document.getWordRangeAtPosition(position, /`=|`/);
+      if (opRange) {
+        const op = document.getText(opRange);
+        const doc = op === "`="
+          ? "**`` `= `` (Power Assignment)** — Computes `lhs = lhs ` rhs` (right-associative; signed negative integer exponents truncate toward zero)."
+          : "**`` ` `` (Power Operator)** — Right-associative exponentiation, higher precedence than `*` and `/`. Supports integer and floating-point operands.";
+        return new vscode.Hover(new vscode.MarkdownString(doc), opRange);
+      }
+
       const range = document.getWordRangeAtPosition(position, /@?[A-Za-z_][A-Za-z0-9_]*/);
       if (!range) return null;
       const word = document.getText(range);
+
       if (HOVER_DOCS[word]) {
         return new vscode.Hover(new vscode.MarkdownString(HOVER_DOCS[word]), range);
       }
-      const sym = collectProjectData(document).symbols.find((s) => s.name === word);
+
+      const { symbols, structs } = collectProjectData(document);
+
+      // Member hover (obj.field or ptr->field)
+      const beforeWord = document.lineAt(position.line).text.slice(0, range.start.character);
+      const memOwner = beforeWord.match(/([A-Za-z_][A-Za-z0-9_]*)\s*(?:->|\.)\s*$/);
+      if (memOwner) {
+        const varType = findVarType(document, position, memOwner[1]);
+        if (varType) {
+          const curFn = findEnclosingFunction(document, position);
+          const field = getStructFields(varType, structs, curFn).find((f) => f.name === word);
+          if (field) {
+            const origin = field.viaEmbed ? `promoted via \`@embed ${field.owner}\`` : `member of \`${field.owner}\``;
+            return new vscode.Hover(
+              new vscode.MarkdownString(`\`\`\`cplus\n${field.type} ${field.name};\n\`\`\`\n\n\`${field.access}:\` ${origin}`),
+              range
+            );
+          }
+        }
+      }
+
+      const sym = symbols.find((s) => s.name === word);
       if (sym) {
-        return new vscode.Hover(new vscode.MarkdownString("```cplus\n" + sym.detail + "\n```"), range);
+        let md = "```cplus\n" + sym.detail + "\n```";
+        if (sym.doc) md += "\n\n" + sym.doc;
+        if (sym.kind === vscode.SymbolKind.Struct && structs.has(sym.name)) {
+          const info = structs.get(sym.name);
+          if (info.embeds.length) md += `\n\n**@embed:** ${info.embeds.map((e) => `\`${e}\``).join(", ")}`;
+          if (info.fields.length) md += `\n\n**Fields:** ${info.fields.map((f) => `\`${f.name}\``).join(", ")}`;
+        }
+        return new vscode.Hover(new vscode.MarkdownString(md), range);
+      }
+
+      // Local variable / parameter hover
+      const varType = findVarType(document, position, word);
+      if (varType) {
+        return new vscode.Hover(new vscode.MarkdownString(`\`\`\`cplus\n${varType} ${word}\n\`\`\``), range);
       }
       return null;
     }
