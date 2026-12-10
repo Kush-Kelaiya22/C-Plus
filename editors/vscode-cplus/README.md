@@ -1,9 +1,9 @@
 # C+ VS Code Extension
 
-Syntax highlighting and language configuration for C+ (`.c+` and `.h+`).
+C+ (`.c+`, `.h+`) language support built on VS Code's C/C++ base with `clang+` IntelliSense, `@embed` / `` ` `` / `` `= `` / `__CPLUS__` syntax highlighting, Go to Definition, Outline, Signature Help, Hover, and live diagnostics.
 
-## Install Locally
+## Install
 ```bash
-ln -s /home/kushk/Vol/MassData/Projects/C+/editors/vscode-cplus ~/.vscode/extensions/cplus-language
+cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-1.0.0
 ```
-Reload VS Code after symlinking.
+Reload VS Code (`Developer: Reload Window`).

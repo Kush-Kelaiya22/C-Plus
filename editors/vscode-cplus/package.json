@@ -1,7 +1,7 @@
 {
-  "name": "cplus-language",
+  "name": "cplus",
   "publisher": "cplus",
-  "displayName": "C+ Language Support",
+  "displayName": "C+",
   "description": "C+ (.c+, .h+) language support built on VS Code C/C++ with clang+ IntelliSense",
   "version": "1.0.0",
   "engines": {
