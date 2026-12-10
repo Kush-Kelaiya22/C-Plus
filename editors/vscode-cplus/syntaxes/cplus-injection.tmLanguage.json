@@ -1,19 +1,37 @@
 {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "scopeName": "source.cplus.injection",
-  "injectionSelector": "L:source.cplus -comment -string",
-  "patterns": [
-    {
-      "name": "storage.modifier.decorator.cplus",
-      "match": "@embed\\b|@[A-Za-z_][A-Za-z0-9_]*"
+  "injections": {
+    "L:source.cplus -comment -string": {
+      "patterns": [
+        {
+          "name": "storage.modifier.decorator.cplus",
+          "match": "@embed\\b|@[A-Za-z_][A-Za-z0-9_]*"
+        },
+        {
+          "name": "keyword.operator.power.cplus",
+          "match": "`=|`"
+        },
+        {
+          "name": "constant.language.cplus",
+          "match": "\\b__CPLUS__\\b"
+        }
+      ]
     },
-    {
-      "name": "keyword.operator.power.cplus",
-      "match": "`=|`"
-    },
-    {
-      "name": "constant.language.cplus",
-      "match": "\\b__CPLUS__\\b"
+    "L:source.cplus comment": {
+      "patterns": [
+        {
+          "match": "(@(?:param|tparam))\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "storage.type.class.doxygen.cplus" },
+            "2": { "name": "variable.parameter.doxygen.cplus" }
+          }
+        },
+        {
+          "name": "storage.type.class.doxygen.cplus",
+          "match": "@(?:brief|return|returns|note|warning|deprecated|see|details|author)\\b"
+        }
+      ]
     }
-  ]
+  }
 }

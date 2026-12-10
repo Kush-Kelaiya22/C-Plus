@@ -288,6 +288,29 @@ const FORBIDDEN_CXX = new Set([
   "virtual", "this", "delete", "dynamic_cast", "typeid", "try", "catch", "throw"
 ]);
 
+const DOC_TAGS = [
+  { tag: "@brief", doc: "Short summary of the declaration." },
+  { tag: "@param", doc: "Documents a function parameter (`@param name description`)." },
+  { tag: "@tparam", doc: "Documents a template parameter (`@tparam T description`)." },
+  { tag: "@return", doc: "Documents the return value." },
+  { tag: "@note", doc: "Adds an informational note." },
+  { tag: "@warning", doc: "Highlights a usage warning." },
+  { tag: "@deprecated", doc: "Marks the symbol as deprecated." },
+  { tag: "@see", doc: "Cross-references another symbol." }
+];
+
+function formatDocComment(doc) {
+  if (!doc) return "";
+  return doc
+    .split("\n")
+    .map((line) => line
+      .replace(/^@(param|tparam)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(.*)$/, "- **@$1** `$2` — $3")
+      .replace(/^@(brief)\s+(.*)$/, "$2")
+      .replace(/^@(return|returns|note|warning|deprecated|see)\s+(.*)$/, "- **@$1:** $2")
+    )
+    .join("\n");
+}
+
 function parseClangCompletions(stdout) {
   const items = [];
   const seen = new Set();
@@ -390,15 +413,22 @@ function activate(context) {
       async provideCompletionItems(document, position) {
         const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
 
-        // Suppress autocomplete inside // line comments or /* ... */ block comments
-        if (/\/\/.*$/.test(linePrefix)) {
-          return [];
-        }
+        // Inside // or /* ... */ comments: only suggest @doc tags when typing @
+        const inLineComment = /\/\/.*$/.test(linePrefix);
         const textBefore = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
-        const lastBlockOpen = textBefore.lastIndexOf("/*");
-        const lastBlockClose = textBefore.lastIndexOf("*/");
-        if (lastBlockOpen > lastBlockClose) {
-          return [];
+        const inBlockComment = textBefore.lastIndexOf("/*") > textBefore.lastIndexOf("*/");
+        if (inLineComment || inBlockComment) {
+          const tagMatch = linePrefix.match(/(@[A-Za-z]*)$/);
+          if (!tagMatch) return [];
+          const tp = tagMatch[1].toLowerCase();
+          return DOC_TAGS
+            .filter((t) => t.tag.startsWith(tp))
+            .map((t) => {
+              const item = new vscode.CompletionItem(t.tag, vscode.CompletionItemKind.Keyword);
+              item.documentation = new vscode.MarkdownString(t.doc);
+              item.insertText = t.tag;
+              return item;
+            });
         }
         const wordMatch = linePrefix.match(/(@?[A-Za-z_][A-Za-z0-9_]*)$/);
         const prefix = wordMatch ? wordMatch[1] : "";
@@ -508,7 +538,7 @@ function activate(context) {
             );
             item.detail = sym.detail;
             if (sym.doc || sym.detail) {
-              const md = "```cplus\n" + sym.detail + "\n```" + (sym.doc ? "\n\n" + sym.doc : "");
+              const md = "```cplus\n" + sym.detail + "\n```" + (sym.doc ? "\n\n" + formatDocComment(sym.doc) : "");
               item.documentation = new vscode.MarkdownString(md);
             }
             item.insertText = sym.name;
@@ -573,7 +603,7 @@ function activate(context) {
       const sym = symbols.find((s) => s.name === word);
       if (sym) {
         let md = "```cplus\n" + sym.detail + "\n```";
-        if (sym.doc) md += "\n\n" + sym.doc;
+        if (sym.doc) md += "\n\n" + formatDocComment(sym.doc);
         if (sym.kind === vscode.SymbolKind.Struct && structs.has(sym.name)) {
           const info = structs.get(sym.name);
           if (info.embeds.length) md += `\n\n**@embed:** ${info.embeds.map((e) => `\`${e}\``).join(", ")}`;
