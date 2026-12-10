@@ -143,6 +143,8 @@ function parseClangCompletions(stdout) {
     const sep = rest.indexOf(" : ");
     const label = (sep >= 0 ? rest.slice(0, sep) : rest).trim();
     if (!label || label === "Pattern" || FORBIDDEN_CXX.has(label) || seen.has(label)) continue;
+    if ((label.startsWith("__") && label !== "__CPLUS__") || label.startsWith("operator")) continue;
+    if (!/^@?[A-Za-z_][A-Za-z0-9_]*$/.test(label)) continue;
     seen.add(label);
 
     const sig = sep >= 0 ? rest.slice(sep + 3) : "";
@@ -227,6 +229,17 @@ function activate(context) {
     {
       async provideCompletionItems(document, position) {
         const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
+
+        // Suppress autocomplete inside // line comments or /* ... */ block comments
+        if (/\/\/.*$/.test(linePrefix)) {
+          return [];
+        }
+        const textBefore = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
+        const lastBlockOpen = textBefore.lastIndexOf("/*");
+        const lastBlockClose = textBefore.lastIndexOf("*/");
+        if (lastBlockOpen > lastBlockClose) {
+          return [];
+        }
         const wordMatch = linePrefix.match(/(@?[A-Za-z_][A-Za-z0-9_]*)$/);
         const prefix = wordMatch ? wordMatch[1] : "";
         const isTriggerOp = /(?:->|\.|::|@)\s*[A-Za-z0-9_]*$/.test(linePrefix);
