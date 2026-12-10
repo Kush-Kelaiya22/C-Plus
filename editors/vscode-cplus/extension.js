@@ -193,6 +193,10 @@ function activate(context) {
     {
       async provideCompletionItems(document, position) {
         const items = await getClangCompletions(document, position);
+        const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
+        if (/(?:->|\.|::)\s*[A-Za-z0-9_]*$/.test(linePrefix)) {
+          return items;
+        }
         const seen = new Set(items.map((i) => i.label));
 
         if (!seen.has("@embed")) {
