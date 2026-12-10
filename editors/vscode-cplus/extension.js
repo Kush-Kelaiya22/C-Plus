@@ -157,15 +157,7 @@ function parseClangCompletions(stdout) {
 
     const item = new vscode.CompletionItem(label, kind);
     if (detail) item.detail = detail;
-
-    if (sig) {
-      let clean = sig.replace(/\[#[^#]*#\]/g, "").replace(/\{#[^#]*#\}/g, "");
-      let idx = 1;
-      clean = clean.replace(/<#([^#]+)#>/g, (_, arg) => `\${${idx++}:${arg}}`);
-      if (clean && clean !== label) {
-        item.insertText = new vscode.SnippetString(clean);
-      }
-    }
+    item.insertText = label;
     items.push(item);
   }
   return items;
@@ -235,6 +227,9 @@ function activate(context) {
     {
       async provideCompletionItems(document, position) {
         const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
+        const wordMatch = linePrefix.match(/(@?[A-Za-z_][A-Za-z0-9_]*)$/);
+        const prefix = wordMatch ? wordMatch[1] : "";
+        const isTriggerOp = /(?:->|\.|::|@)\s*[A-Za-z0-9_]*$/.test(linePrefix);
 
         // #include "..." or #include <...> completion
         if (/^\s*#\s*include\s*"[^"]*$/.test(linePrefix)) {
@@ -242,6 +237,7 @@ function activate(context) {
           try {
             return fs.readdirSync(dir)
               .filter((f) => f.endsWith(".h+") || f.endsWith(".h"))
+              .sort((a, b) => a.localeCompare(b))
               .map((f) => new vscode.CompletionItem(f, vscode.CompletionItemKind.File));
           } catch (_) {
             return [];
@@ -251,11 +247,16 @@ function activate(context) {
           return STD_HEADERS.map((h) => new vscode.CompletionItem(h, vscode.CompletionItemKind.File));
         }
 
+        // Wait for at least 1 typed character unless triggered by ., ->, ::, or @
+        if (!isTriggerOp && prefix.length < 1) {
+          return [];
+        }
+
         const items = await getClangCompletions(document, position);
         const seen = new Set(items.map((i) => i.label));
 
         // Scope-aware :: completion (merge clang+ + indexed namespace/enum members)
-        const scopeMatch = linePrefix.match(/([A-Za-z_][A-Za-z0-9_]*)::\s*[A-Za-z0-9_]*$/);
+        const scopeMatch = linePrefix.match(/([A-Za-z_][A-Za-z0-9_]*)::\s*([A-Za-z0-9_]*)$/);
         if (scopeMatch) {
           const { scopes } = collectProjectData(document);
           for (const mem of scopes.get(scopeMatch[1]) || []) {
@@ -263,20 +264,28 @@ function activate(context) {
               seen.add(mem.name);
               const item = new vscode.CompletionItem(mem.name, mem.kind);
               item.detail = mem.detail;
+              item.insertText = mem.name;
               items.push(item);
             }
           }
-          return items;
+          const sp = scopeMatch[2].toLowerCase();
+          return items
+            .filter((i) => !sp || i.label.toLowerCase().startsWith(sp))
+            .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
         }
 
         // Member access (. or ->): return only clang+ semantic completions
-        if (/(?:->|\.)\s*[A-Za-z0-9_]*$/.test(linePrefix)) {
-          return items;
+        const memMatch = linePrefix.match(/(?:->|\.)\s*([A-Za-z0-9_]*)$/);
+        if (memMatch) {
+          const mp = memMatch[1].toLowerCase();
+          return items
+            .filter((i) => !mp || i.label.toLowerCase().startsWith(mp))
+            .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
         }
 
         if (!seen.has("@embed")) {
           const embedItem = new vscode.CompletionItem("@embed", vscode.CompletionItemKind.Keyword);
-          embedItem.insertText = new vscode.SnippetString("@embed ${1:Base};");
+          embedItem.insertText = "@embed";
           embedItem.detail = "C+ @embed composition";
           items.push(embedItem);
           seen.add("@embed");
@@ -284,7 +293,9 @@ function activate(context) {
 
         for (const kw of CPLUS_KEYWORDS) {
           if (!seen.has(kw)) {
-            items.push(new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword));
+            const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
+            item.insertText = kw;
+            items.push(item);
             seen.add(kw);
           }
         }
@@ -302,10 +313,21 @@ function activate(context) {
                   : vscode.CompletionItemKind.Reference
             );
             item.detail = sym.detail;
+            item.insertText = sym.name;
             items.push(item);
           }
         }
-        return items;
+
+        const lp = prefix.toLowerCase();
+        const filtered = lp
+          ? items.filter((i) => i.label.toLowerCase().startsWith(lp))
+          : items;
+        return filtered.sort((a, b) => {
+          const aExact = prefix && a.label.startsWith(prefix) ? 0 : 1;
+          const bExact = prefix && b.label.startsWith(prefix) ? 0 : 1;
+          if (aExact !== bExact) return aExact - bExact;
+          return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+        });
       }
     },
     "@", ":", ".", ">", "\"", "<"

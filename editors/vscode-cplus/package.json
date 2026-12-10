@@ -30,12 +30,6 @@
         "path": "./syntaxes/cplus.tmLanguage.json"
       }
     ],
-    "snippets": [
-      {
-        "language": "cplus",
-        "path": "./snippets/cplus.json"
-      }
-    ],
     "configuration": {
       "title": "C+",
       "properties": {
