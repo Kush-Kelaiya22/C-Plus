@@ -5198,6 +5198,11 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   if (Args.hasArg(options::OPT_fcplus) && !D.CCCIsCXX() && !D.CCCIsCPlus())
     D.Diag(diag::err_drv_unsupported_opt) << "-fcplus";
 
+  if ((Input.getType() == types::TY_CPlus ||
+       Input.getType() == types::TY_CPlusHeader) &&
+      !D.CCCIsCPlus() && !D.CCCIsCXX())
+    D.Diag(diag::err_drv_unsupported_opt) << ".c+ (use clang+ or c+)";
+
   InputInfoList ExtractAPIInputs;
   InputInfoList HostOffloadingInputs;
   const InputInfo *CudaDeviceInput = nullptr;

@@ -574,6 +574,8 @@ static const DriverSuffix *FindDriverSuffix(StringRef ProgName, size_t &Pos) {
   // necessary by applying the ModeFlag.
   static const DriverSuffix DriverSuffixes[] = {
       {"clang", nullptr},
+      {"clang+", "--driver-mode=c+"},
+      {"c+", "--driver-mode=c+"},
       {"clang++", "--driver-mode=g++"},
       {"clang-c++", "--driver-mode=g++"},
       {"clang-cc", nullptr},
