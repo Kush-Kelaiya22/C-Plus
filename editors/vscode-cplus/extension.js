@@ -126,6 +126,64 @@ function runDiagnostics(doc, collection) {
   });
 }
 
+function parseClangCompletions(stdout) {
+  const items = [];
+  const seen = new Set();
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.startsWith("COMPLETION: ")) continue;
+    const rest = line.slice("COMPLETION: ".length);
+    const sep = rest.indexOf(" : ");
+    const label = (sep >= 0 ? rest.slice(0, sep) : rest).trim();
+    if (!label || label === "Pattern" || seen.has(label)) continue;
+    seen.add(label);
+
+    const sig = sep >= 0 ? rest.slice(sep + 3) : "";
+    let detail = "";
+    const retMatch = sig.match(/^\[#([^#]+)#\]/);
+    if (retMatch) detail = retMatch[1].trim();
+
+    let kind = vscode.CompletionItemKind.Text;
+    if (sig.includes("(")) kind = vscode.CompletionItemKind.Function;
+    else if (detail) kind = vscode.CompletionItemKind.Variable;
+    else if (label.startsWith("@")) kind = vscode.CompletionItemKind.Keyword;
+
+    const item = new vscode.CompletionItem(label, kind);
+    if (detail) item.detail = detail;
+
+    if (sig) {
+      let clean = sig.replace(/\[#[^#]*#\]/g, "").replace(/\{#[^#]*#\}/g, "");
+      let idx = 1;
+      clean = clean.replace(/<#([^#]+)#>/g, (_, arg) => `\${${idx++}:${arg}}`);
+      if (clean && clean !== label) {
+        item.insertText = new vscode.SnippetString(clean);
+      }
+    }
+    items.push(item);
+  }
+  return items;
+}
+
+function getClangCompletions(document, position) {
+  return new Promise((resolve) => {
+    const cfg = vscode.workspace.getConfiguration("cplus");
+    const compiler = cfg.get("compilerPath", "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+");
+    const dir = document.isUntitled ? process.cwd() : path.dirname(document.fileName);
+    const args = [
+      "-fsyntax-only",
+      "-I", dir,
+      "-Xclang", `-code-completion-at=-:${position.line + 1}:${position.character + 1}`,
+      "-x", "c++", "-std=c++20", "-fcplus", "-D__CPLUS__=202612L", "-"
+    ];
+    const child = execFile(compiler, args, { maxBuffer: 4 * 1024 * 1024 }, (_err, stdout) => {
+      resolve(stdout ? parseClangCompletions(stdout) : []);
+    });
+    if (child.stdin) {
+      child.stdin.write(document.getText());
+      child.stdin.end();
+    }
+  });
+}
+
 function activate(context) {
   const diags = vscode.languages.createDiagnosticCollection("cplus");
   context.subscriptions.push(diags);
@@ -133,18 +191,25 @@ function activate(context) {
   const completionProvider = vscode.languages.registerCompletionItemProvider(
     "cplus",
     {
-      provideCompletionItems(document) {
-        const items = [];
-        const embedItem = new vscode.CompletionItem("@embed", vscode.CompletionItemKind.Keyword);
-        embedItem.insertText = new vscode.SnippetString("@embed ${1:Base};");
-        embedItem.detail = "C+ @embed composition";
-        items.push(embedItem);
+      async provideCompletionItems(document, position) {
+        const items = await getClangCompletions(document, position);
+        const seen = new Set(items.map((i) => i.label));
 
-        for (const kw of CPLUS_KEYWORDS) {
-          items.push(new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword));
+        if (!seen.has("@embed")) {
+          const embedItem = new vscode.CompletionItem("@embed", vscode.CompletionItemKind.Keyword);
+          embedItem.insertText = new vscode.SnippetString("@embed ${1:Base};");
+          embedItem.detail = "C+ @embed composition";
+          items.push(embedItem);
+          seen.add("@embed");
         }
 
-        const seen = new Set(CPLUS_KEYWORDS);
+        for (const kw of CPLUS_KEYWORDS) {
+          if (!seen.has(kw)) {
+            items.push(new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword));
+            seen.add(kw);
+          }
+        }
+
         for (const sym of collectProjectSymbols(document)) {
           if (!seen.has(sym.name)) {
             seen.add(sym.name);
