@@ -31,6 +31,7 @@ const HOVER_DOCS = {
 function indexSymbolsFromText(text, uri) {
   const symbols = [];
   const scopes = new Map();
+  const structs = new Map();
   const lines = text.split(/\r?\n/);
 
   const addScopeMember = (scopeName, member) => {
@@ -39,6 +40,7 @@ function indexSymbolsFromText(text, uri) {
   };
 
   let curScope = null;
+  let curStruct = null;
   let scopeDepth = 0;
 
   for (let i = 0; i < lines.length; i++) {
@@ -47,6 +49,7 @@ function indexSymbolsFromText(text, uri) {
 
     if ((m = line.match(/^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/))) {
       curScope = m[1];
+      curStruct = null;
       scopeDepth = 1;
       symbols.push({ name: m[1], kind: vscode.SymbolKind.Namespace, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
       continue;
@@ -61,7 +64,44 @@ function indexSymbolsFromText(text, uri) {
       }
       if (!line.includes("}")) {
         curScope = enumName;
+        curStruct = null;
         scopeDepth = 1;
+      }
+      continue;
+    }
+
+    if ((m = line.match(/^\s*(?:template\s*<[^>]+>\s*)?(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
+      const sName = m[1];
+      symbols.push({ name: sName, kind: vscode.SymbolKind.Struct, detail: line.trim(), uri, line: i, col: line.indexOf(sName) });
+      if (!structs.has(sName)) structs.set(sName, { fields: [], embeds: [] });
+      if (line.includes("{") && !line.includes("}")) {
+        curStruct = sName;
+        curScope = null;
+        scopeDepth = 1;
+      }
+      continue;
+    }
+
+    if (curStruct) {
+      for (const ch of line) {
+        if (ch === "{") scopeDepth++;
+        else if (ch === "}") scopeDepth--;
+      }
+      if (scopeDepth <= 0) {
+        curStruct = null;
+        scopeDepth = 0;
+        continue;
+      }
+      const em = line.match(/^\s*@embed\s+([A-Za-z_][A-Za-z0-9_]*)\s*;/);
+      if (em) {
+        structs.get(curStruct).embeds.push(em[1]);
+        continue;
+      }
+      if (!/^\s*(?:public|protected|private)\s*:/.test(line) && !/\bfriend\b/.test(line)) {
+        const fm = line.match(/^\s*([A-Za-z_][A-Za-z0-9_:<>*&\s]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*;/);
+        if (fm) {
+          structs.get(curStruct).fields.push({ name: fm[2], type: fm[1].trim() });
+        }
       }
       continue;
     }
@@ -78,9 +118,7 @@ function indexSymbolsFromText(text, uri) {
       }
     }
 
-    if ((m = line.match(/^\s*(?:template\s*<[^>]+>\s*)?(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      symbols.push({ name: m[1], kind: vscode.SymbolKind.Struct, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
-    } else if ((m = line.match(/^\s*concept\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
+    if ((m = line.match(/^\s*concept\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
       symbols.push({ name: m[1], kind: vscode.SymbolKind.Interface, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
     } else if ((m = line.match(/^\s*(?:friend\s+|constexpr\s+|consteval\s+|static\s+|inline\s+)*[A-Za-z_][A-Za-z0-9_:<>*&\s]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*(?:;|{)/))) {
       if (m[1] !== "if" && m[1] !== "for" && m[1] !== "while" && m[1] !== "switch") {
@@ -103,13 +141,14 @@ function indexSymbolsFromText(text, uri) {
       if (em) addScopeMember(curScope, { name: em[1], kind: vscode.CompletionItemKind.EnumMember, detail: curScope });
     }
   }
-  return { symbols, scopes };
+  return { symbols, scopes, structs };
 }
 
 function collectProjectData(document) {
   const res = indexSymbolsFromText(document.getText(), document.uri);
   const allSymbols = [...res.symbols];
   const allScopes = new Map(res.scopes);
+  const allStructs = new Map(res.structs);
   const dir = document.isUntitled ? process.cwd() : path.dirname(document.fileName);
   const incRe = /^\s*#\s*include\s*"([^"]+)"/gm;
   let m;
@@ -124,10 +163,35 @@ function collectProjectData(document) {
           if (!allScopes.has(k)) allScopes.set(k, []);
           allScopes.get(k).push(...v);
         }
+        for (const [k, v] of inc.structs.entries()) {
+          if (!allStructs.has(k)) allStructs.set(k, v);
+        }
       } catch (_) {}
     }
   }
-  return { symbols: allSymbols, scopes: allScopes };
+  return { symbols: allSymbols, scopes: allScopes, structs: allStructs };
+}
+
+function getStructFields(structName, structs, visited = new Set()) {
+  if (!structName || visited.has(structName) || !structs.has(structName)) return [];
+  visited.add(structName);
+  const info = structs.get(structName);
+  const out = [...info.fields];
+  for (const base of info.embeds) {
+    out.push(...getStructFields(base, structs, visited));
+  }
+  return out;
+}
+
+function findVarType(document, position, varName) {
+  const textBefore = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
+  const re = new RegExp(`(?:const\\s+)?(?:struct\\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\\s*<[^>]*>)?\\s*[*&]*\\s+\\b${varName}\\b`, "g");
+  let last = null;
+  let m;
+  while ((m = re.exec(textBefore)) !== null) {
+    last = m[1];
+  }
+  return last;
 }
 
 const FORBIDDEN_CXX = new Set([
@@ -287,10 +351,23 @@ function activate(context) {
             .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
         }
 
-        // Member access (. or ->): return only clang+ semantic completions
-        const memMatch = linePrefix.match(/(?:->|\.)\s*([A-Za-z0-9_]*)$/);
+        // Member access (. or ->): merge clang+ semantic completions + struct/@embed fields
+        const memMatch = linePrefix.match(/([A-Za-z_][A-Za-z0-9_]*)\s*(?:->|\.)\s*([A-Za-z0-9_]*)$/);
         if (memMatch) {
-          const mp = memMatch[1].toLowerCase();
+          const varType = findVarType(document, position, memMatch[1]);
+          if (varType) {
+            const { structs } = collectProjectData(document);
+            for (const f of getStructFields(varType, structs)) {
+              if (!seen.has(f.name)) {
+                seen.add(f.name);
+                const item = new vscode.CompletionItem(f.name, vscode.CompletionItemKind.Field);
+                item.detail = f.type;
+                item.insertText = f.name;
+                items.push(item);
+              }
+            }
+          }
+          const mp = memMatch[2].toLowerCase();
           return items
             .filter((i) => !mp || i.label.toLowerCase().startsWith(mp))
             .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
