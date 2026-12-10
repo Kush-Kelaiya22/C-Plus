@@ -9,13 +9,12 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a href="#" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <a href="index.html" class="brand">C+ <span class="brand-tag">2026.12</span></a>
       <nav class="nav-links">
-        <a href="#tour">Language</a>
-        <a href="#layout">Memory</a>
-        <a href="#install">Install</a>
-        <a href="#editors">Editors</a>
-        <a href="#spec">Spec</a>
+        <a href="index.html" class="active">Overview</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="install.html">Install &amp; Editors</a>
       </nav>
     </div>
   </header>
@@ -28,37 +27,37 @@
           <h1>C, with deterministic composition and zero hidden runtime.</h1>
           <p class="lede">
             C+ extends C with offset-0 <code>@embed</code> struct composition, a right-associative
-            power operator (<code>`</code>), lexical namespaces, scoped enums, compile-time
-            evaluation, and struct-bound templates&mdash;linking directly with C and C++ object files
-            without <code>extern "C"</code>.
+            power operator (<code>`</code> / <code>`=</code>), lexical namespaces, scoped enums,
+            compile-time evaluation, and struct-bound templates&mdash;linking directly with C and
+            C++ object files without <code>extern "C"</code>.
           </p>
           <div class="hero-actions">
-            <a href="#install" class="btn btn-primary">Install v0.1.0</a>
-            <a href="#tour" class="btn btn-secondary">Read the Tour</a>
+            <a href="install.html" class="btn btn-primary">Install v0.1.0</a>
+            <a href="reference.html" class="btn btn-secondary">Language Reference</a>
           </div>
         </div>
         <div class="hero-code">
           <div class="code-header">
-            <span>account.c+</span>
-            <span>clang+ -fuse-ld=lld account.c+ -lm</span>
+            <span>packet.c+</span>
+            <span>clang+ -fuse-ld=lld packet.c+ -lm</span>
           </div>
-<pre><code>struct Identity {
+<pre><code>struct PacketHeader {
 protected:
-  int id;
+  unsigned short magic;
 public:
-  const char *owner;
+  unsigned short length;
 };
 
-struct Account {
-  @embed Identity;
-  double balance;
+struct Ipv4Packet {
+  @embed PacketHeader;
+  unsigned int src_ip;
 private:
-  double bonus;
-  friend double net_worth(Account *a);
+  unsigned int crc32;
+  friend unsigned int verify_crc(Ipv4Packet *pkt);
 };
 
-double compound(double p, double r, int years = 3) {
-  return p * ((1.0 + r) ` (double)years);
+double backoff_ms(double base, double factor, int retry = 3) {
+  return base * (factor ` (double)retry);
 }</code></pre>
         </div>
       </div>
@@ -68,7 +67,7 @@ double compound(double p, double r, int years = 3) {
       <div class="container pillars-grid">
         <article class="pillar">
           <h2>Zero Hidden Runtime</h2>
-          <p>No vtables, no vptrs, no RTTI, and no implicit <code>this</code> pointer. Member functions and <code>= delete</code> are rejected at compile time.</p>
+          <p>No vtables, no vptrs, no RTTI, and no implicit <code>this</code> pointer. Member functions, <code>virtual</code>, and <code>= delete</code> are rejected at compile time.</p>
         </article>
         <article class="pillar">
           <h2>Direct C &amp; C++ ABI</h2>
@@ -85,7 +84,7 @@ double compound(double p, double r, int years = 3) {
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">Language Tour</p>
-          <h2>Seven additions to C, nothing more.</h2>
+          <h2>Core C+ extensions at a glance.</h2>
         </div>
 
         <div class="tabs" role="tablist">
@@ -101,7 +100,7 @@ double compound(double p, double r, int years = 3) {
             <div class="panel-grid">
               <div>
                 <h3>Deterministic Composition</h3>
-                <p><code>@embed</code> places embedded base structs contiguously at offset 0 in top-to-bottom declaration order, promotes fields into the outer struct, and permits implicit <code>Derived* &rarr; Base*</code> upcasting at any depth.</p>
+                <p><code>@embed</code> places embedded base structs contiguously at offset 0 in top-to-bottom declaration order, promotes fields into the outer struct, and permits implicit <code>Outer* &rarr; Base*</code> upcasting at any depth.</p>
                 <p>Only <code>friend</code> functions declared inside the struct may access <code>private:</code> members or <code>protected:</code> members of embedded bases.</p>
               </div>
 <pre><code>struct A { int a; };
@@ -142,13 +141,13 @@ double y = 2.0 ` 3.5;</code></pre>
                 <p>Use <code>namespace</code> and <code>using</code> for explicit scope resolution without Argument-Dependent Lookup (ADL) or function overloading.</p>
                 <p><code>enum struct</code> / <code>enum class</code> enforce explicit underlying types with no implicit integer conversion. Functions support positional default arguments.</p>
               </div>
-<pre><code>namespace india { int rupee() { return 1; } }
-namespace nepal { int rupee() { return 2; } }
+<pre><code>namespace net_v4 { int mtu() { return 1500; } }
+namespace net_v6 { int mtu() { return 1280; } }
 
-enum struct Currency : unsigned char { INR, NPR };
+enum struct Proto : unsigned char { Tcp = 6, Udp = 17 };
 
-int add(int a, int b = 10) { return a + b; }
-// india::rupee() + nepal::rupee() + add(5)</code></pre>
+int header_bytes(int base, int opt = 0) { return base + opt; }
+// net_v4::mtu() + net_v6::mtu() + header_bytes(20)</code></pre>
             </div>
           </div>
 
@@ -220,95 +219,25 @@ T unbox(Box&lt;T&gt; *b) { return b-&gt;val; }</code></pre>
       </div>
     </section>
 
-    <section id="install" class="section">
+    <section class="section">
       <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Installation</p>
-          <h2>Prebuilt Binaries or Source Build</h2>
-        </div>
-        <div class="two-col">
+        <div class="three-col">
           <div class="card">
-            <h3>Prebuilt Linux x86_64 (v0.1.0)</h3>
-            <p>Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
-            <div class="cmd-block">
-              <code>tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
-export PATH="$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH"
-clang+ --version</code>
-              <button class="copy-btn" data-copy="tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz&#10;export PATH=&quot;$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH&quot;&#10;clang+ --version">Copy</button>
-            </div>
+            <h3>Language Reference</h3>
+            <p>Full keyword list, operator precedence table, <code>@embed</code> rules, template eligibility, and forbidden constructs.</p>
+            <a href="reference.html" class="btn btn-secondary">Read Reference</a>
           </div>
           <div class="card">
-            <h3>Build from Source</h3>
-            <p>Requires CMake, Ninja, and Clang/LLD.</p>
-            <div class="cmd-block">
-              <code>cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="X86" -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON
-ninja -C build clang lld</code>
-              <button class="copy-btn" data-copy="cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; -DLLVM_TARGETS_TO_BUILD=&quot;X86&quot; -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON&#10;ninja -C build clang lld">Copy</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="editors" class="section section-alt">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Tooling</p>
-          <h2>Editor Support</h2>
-        </div>
-        <div class="two-col">
-          <div class="card">
-            <h3>VS Code</h3>
-            <p>C/C++ + C+ syntax highlighting, snippets, <code>@embed</code>/keyword autocomplete, hover docs, and live <code>clang+ -fsyntax-only</code> diagnostics.</p>
-            <div class="cmd-block">
-              <code>cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code>
-              <button class="copy-btn" data-copy="cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0">Copy</button>
-            </div>
+            <h3>Code Examples</h3>
+            <p>Runnable C+ examples covering packet headers, power math, ring buffers, structured bindings, and C/C++ interop.</p>
+            <a href="examples.html" class="btn btn-secondary">Browse Examples</a>
           </div>
           <div class="card">
-            <h3>Vim &amp; Neovim</h3>
-            <p>Filetype detection (<code>.c+</code>, <code>.h+</code>), syntax, <code>cpluscomplete#Complete</code> omnifunc, quickfix <code>compiler cplus</code>, and Neovim <code>vim.diagnostic</code>.</p>
-            <div class="cmd-block">
-              <code>set rtp+=/path/to/C+/editors/vim-cplus</code>
-              <button class="copy-btn" data-copy="set rtp+=/path/to/C+/editors/vim-cplus">Copy</button>
-            </div>
+            <h3>Install &amp; Editors</h3>
+            <p>Prebuilt <code>x86_64</code> Linux binaries, source build instructions, and VS Code / Vim / Neovim setup.</p>
+            <a href="install.html" class="btn btn-secondary">Get Started</a>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section id="spec" class="section">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Reference</p>
-          <h2>Compiler &amp; Driver Summary</h2>
-        </div>
-        <table class="spec-table">
-          <thead>
-            <tr>
-              <th>Component</th>
-              <th>Behavior</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>clang+</code> / <code>c+</code></td>
-              <td>Enables C+ mode and defines <code>__CPLUS__=202612L</code> with zero flags</td>
-            </tr>
-            <tr>
-              <td><code>clang++ -fcplus</code></td>
-              <td>Enables C+ mode in C++ (rejected with driver error on plain <code>clang</code>)</td>
-            </tr>
-            <tr>
-              <td>Extensions</td>
-              <td><code>.c+</code> (<code>TY_CPlus</code>), <code>.h+</code> (<code>TY_CPlusHeader</code>)</td>
-            </tr>
-            <tr>
-              <td>Forbidden</td>
-              <td>Member functions, <code>virtual</code>, <code>= delete</code>, <code>this</code>, vtables, RTTI, ADL, overloading, standalone function templates</td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </section>
   </main>

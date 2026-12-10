@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reference — C+ Language</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="reference.html" class="active">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="install.html">Install &amp; Editors</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Specification</p>
+        <h1>C+ Language Reference</h1>
+        <p class="lede">Complete keyword set, operator precedence, <code>@embed</code> layout rules, template eligibility, and driver flags.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Keywords &amp; Built-in Identifiers</h2>
+          <p class="section-sub">C+ retains standard C keywords and adds the following compile-time, scope, and template keywords.</p>
+        </div>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Keywords / Tokens</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Core C Types &amp; Storage</td>
+              <td><code>void</code> <code>bool</code> <code>char</code> <code>short</code> <code>int</code> <code>long</code> <code>float</code> <code>double</code> <code>signed</code> <code>unsigned</code> <code>const</code> <code>volatile</code> <code>static</code> <code>extern</code> <code>inline</code> <code>typedef</code> <code>struct</code> <code>union</code> <code>enum</code> <code>sizeof</code> <code>alignof</code> <code>static_assert</code></td>
+              <td>Standard C20/C17 semantics</td>
+            </tr>
+            <tr>
+              <td>Control Flow</td>
+              <td><code>if</code> <code>else</code> <code>for</code> <code>while</code> <code>do</code> <code>switch</code> <code>case</code> <code>default</code> <code>break</code> <code>continue</code> <code>return</code> <code>goto</code></td>
+              <td>Range-based <code>for</code> allowed only on compile-time-sized stack arrays</td>
+            </tr>
+            <tr>
+              <td>Scope &amp; Enums</td>
+              <td><code>namespace</code> <code>using</code> <code>enum struct</code> <code>enum class</code></td>
+              <td>ADL disabled; function overloading forbidden</td>
+            </tr>
+            <tr>
+              <td>Structs &amp; Composition</td>
+              <td><code>@embed</code> <code>public</code> <code>protected</code> <code>private</code> <code>friend</code></td>
+              <td><code>@embed</code> places bases at offset 0; only <code>friend</code> accesses <code>private:</code></td>
+            </tr>
+            <tr>
+              <td>Compile-Time &amp; Bindings</td>
+              <td><code>constexpr</code> <code>constinit</code> <code>consteval</code> <code>auto</code> <code>nullptr</code></td>
+              <td><code>auto [a, b] = ...;</code> supported for structs &amp; arrays</td>
+            </tr>
+            <tr>
+              <td>Templates &amp; Concepts</td>
+              <td><code>template</code> <code>typename</code> <code>requires</code> <code>concept</code></td>
+              <td><code>linkonce_odr</code> COMDAT; standalone function templates forbidden</td>
+            </tr>
+            <tr>
+              <td>Predefined Macro</td>
+              <td><code>__CPLUS__</code></td>
+              <td>Defined as <code>202612L</code> in C+ mode</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Operator Precedence &amp; Associativity</h2>
+          <p class="section-sub">C+ adds <code>`</code> (power) and <code>`=</code> (power assignment) to the standard C operator table.</p>
+        </div>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Precedence</th>
+              <th>Operators</th>
+              <th>Associativity</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>16 (Highest)</td>
+              <td><code>::</code> <code>()</code> <code>[]</code> <code>.</code> <code>-&gt;</code> <code>++</code> <code>--</code></td>
+              <td>Left-to-right</td>
+              <td>Scope resolution, call, subscript, member access</td>
+            </tr>
+            <tr>
+              <td>15</td>
+              <td><code>+</code> <code>-</code> <code>!</code> <code>~</code> <code>*</code> <code>&amp;</code> <code>sizeof</code> <code>(type)</code></td>
+              <td>Right-to-left</td>
+              <td>Unary prefix operators</td>
+            </tr>
+            <tr>
+              <td><strong>14 (C+ Power)</strong></td>
+              <td><code>`</code></td>
+              <td><strong>Right-to-left</strong></td>
+              <td>Higher than <code>*</code> / <code>/</code>; integer &amp; float; negative signed exp truncates toward zero</td>
+            </tr>
+            <tr>
+              <td>13</td>
+              <td><code>*</code> <code>/</code> <code>%</code></td>
+              <td>Left-to-right</td>
+              <td>Multiplicative</td>
+            </tr>
+            <tr>
+              <td>12</td>
+              <td><code>+</code> <code>-</code></td>
+              <td>Left-to-right</td>
+              <td>Additive</td>
+            </tr>
+            <tr>
+              <td>11</td>
+              <td><code>&lt;&lt;</code> <code>&gt;&gt;</code></td>
+              <td>Left-to-right</td>
+              <td>Bitwise shift</td>
+            </tr>
+            <tr>
+              <td>10 &ndash; 6</td>
+              <td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>==</code> <code>!=</code> <code>&amp;</code> <code>^</code> <code>|</code></td>
+              <td>Left-to-right</td>
+              <td>Relational, equality, bitwise</td>
+            </tr>
+            <tr>
+              <td>5 &ndash; 4</td>
+              <td><code>&amp;&amp;</code> <code>||</code></td>
+              <td>Left-to-right</td>
+              <td>Logical</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td><code>?:</code></td>
+              <td>Right-to-left</td>
+              <td>Ternary conditional</td>
+            </tr>
+            <tr>
+              <td><strong>2</strong></td>
+              <td><code>=</code> <code>`=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>+=</code> <code>-=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&amp;=</code> <code>^=</code> <code>|=</code></td>
+              <td>Right-to-left</td>
+              <td>Assignment &amp; compound assignment (including <code>`=</code>)</td>
+            </tr>
+            <tr>
+              <td>1 (Lowest)</td>
+              <td><code>,</code></td>
+              <td>Left-to-right</td>
+              <td>Comma operator</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Drivers, Linkage &amp; Forbidden Constructs</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Drivers &amp; Linkage</h3>
+            <p><code>clang+</code> and <code>c+</code> enable C+ mode and define <code>__CPLUS__=202612L</code> with zero flags. <code>clang++ -fcplus</code> enables C+ mode in C++; passing <code>-fcplus</code> to plain <code>clang</code> is a driver error.</p>
+            <p>Global unnamespaced functions and variables use unmangled C linkage. <code>namespace</code> and <code>template</code> symbols use standard Itanium mangling.</p>
+          </div>
+          <div class="card">
+            <h3>Forbidden in C+</h3>
+            <p>Member functions inside structs, <code>virtual</code> functions, <code>= delete</code> functions, <code>this</code>, vtables/vptrs, RTTI, Argument-Dependent Lookup (ADL), function overloading, named call arguments, range-based <code>for</code> on pointers/VLAs, and standalone function templates.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
+      <span>x86_64</span>
+    </div>
+  </footer>
+</body>
+</html>

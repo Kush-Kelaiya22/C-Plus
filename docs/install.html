@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Install &amp; Editors — C+ Language</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="install.html" class="active">Install &amp; Editors</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Setup</p>
+        <h1>Install &amp; Editor Tooling</h1>
+        <p class="lede">Install the prebuilt <code>x86_64</code> Linux toolchain, build from source, and configure VS Code, Vim, or Neovim.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="two-col">
+          <div class="card">
+            <h3>Prebuilt Linux x86_64 (v0.1.0)</h3>
+            <p>Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
+            <div class="cmd-block">
+              <code>sha256sum -c cplus-v0.1.0-linux-x86_64.tar.gz.sha256
+tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
+export PATH="$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH"
+clang+ --version</code>
+              <button class="copy-btn" data-copy="sha256sum -c cplus-v0.1.0-linux-x86_64.tar.gz.sha256&#10;tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz&#10;export PATH=&quot;$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH&quot;&#10;clang+ --version">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Build from Source</h3>
+            <p>Requires CMake, Ninja, and Clang/LLD.</p>
+            <div class="cmd-block">
+              <code>cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="X86" -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON
+ninja -C build clang lld
+./build/bin/llvm-lit -v clang/test/CPlus</code>
+              <button class="copy-btn" data-copy="cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; -DLLVM_TARGETS_TO_BUILD=&quot;X86&quot; -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON&#10;ninja -C build clang lld&#10;./build/bin/llvm-lit -v clang/test/CPlus">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Editor Support</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>VS Code</h3>
+            <p>C/C++ + C+ syntax highlighting, snippets, <code>@embed</code>/keyword autocomplete, hover docs, and live <code>clang+ -fsyntax-only</code> diagnostics.</p>
+            <div class="cmd-block">
+              <code>mkdir -p ~/.vscode/extensions
+cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code>
+              <button class="copy-btn" data-copy="mkdir -p ~/.vscode/extensions&#10;cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Vim &amp; Neovim</h3>
+            <p>Filetype detection (<code>.c+</code>, <code>.h+</code>), syntax, <code>cpluscomplete#Complete</code> omnifunc, quickfix <code>compiler cplus</code>, and Neovim <code>vim.diagnostic</code>.</p>
+            <div class="cmd-block">
+              <code>set rtp+=/path/to/C-Plus/editors/vim-cplus</code>
+              <button class="copy-btn" data-copy="set rtp+=/path/to/C-Plus/editors/vim-cplus">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
+      <span>x86_64</span>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

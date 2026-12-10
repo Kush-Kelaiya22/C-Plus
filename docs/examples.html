@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Examples — C+ Language</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Overview</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html" class="active">Examples</a>
+        <a href="install.html">Install &amp; Editors</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Code</p>
+        <h1>C+ Examples</h1>
+        <p class="lede">Systems-oriented examples showing every C+ feature in action.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="two-col">
+          <div class="card">
+            <h3>1. @embed Packet Header &amp; Upcasting</h3>
+            <p>Embedded bases sit at offset 0 in declaration order. Outer <code>friend</code> functions can read <code>protected:</code> fields of embedded bases.</p>
+<pre><code>struct PacketHeader {
+protected:
+  unsigned short magic;
+public:
+  unsigned short length;
+};
+
+struct Ipv4Packet {
+  unsigned int payload_offset;
+  @embed PacketHeader;
+private:
+  unsigned int crc32;
+  friend void set_header(Ipv4Packet *p, unsigned short m, unsigned int crc);
+};
+
+// PacketHeader is at offset 0 even though payload_offset is declared first
+static_assert(__builtin_offsetof(Ipv4Packet, length) == 2);
+
+void inspect_header(PacketHeader *h) {
+  (void)h-&gt;length;
+}
+
+void use_packet(Ipv4Packet *pkt) {
+  inspect_header(pkt); // implicit Outer* -&gt; Base* upcast
+}</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>2. Power Operator (` and `=)</h3>
+            <p>Right-associative, higher precedence than <code>*</code> and <code>/</code>, with signed negative exponents truncated toward zero.</p>
+<pre><code>static_assert((2 ` 3 ` 2) == 512);
+static_assert((3 * 2 ` 4) == 48);
+static_assert((64 / 2 ` 3) == 8);
+static_assert((2 ` -1) == 0);
+static_assert((-1 ` -3) == -1);
+
+double exp_backoff(double base_ms, int attempt) {
+  double scale = 2.0;
+  scale `= (double)attempt;
+  return base_ms * scale;
+}</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>3. Namespaces, Scoped Enums &amp; Defaults</h3>
+            <p>Lexical scope resolution without ADL or function overloading, plus positional default arguments.</p>
+<pre><code>namespace net_v4 {
+  int mtu() { return 1500; }
+}
+namespace net_v6 {
+  int mtu() { return 1280; }
+}
+using net_v4::mtu;
+
+enum struct Proto : unsigned char { Tcp = 6, Udp = 17 };
+
+int frame_size(int payload, int header = 20) {
+  return payload + header;
+}
+
+int total_mtu() {
+  Proto p = Proto::Tcp;
+  return mtu() + net_v6::mtu() + frame_size(64) + (p == Proto::Tcp ? 1 : 0);
+}</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>4. Comptime, Stack-Array for &amp; Bindings</h3>
+            <p><code>consteval</code>/<code>constexpr</code>/<code>constinit</code>, compile-time-sized array iteration, and structured bindings.</p>
+<pre><code>consteval int page_bytes(int pages) { return pages * 4096; }
+constexpr int kStackSize = page_bytes(4);
+constinit int gBootCount = 1;
+
+struct Bounds { int min; int max; };
+
+int sum_samples() {
+  int samples[4] = {10, 20, 30, 40};
+  int total = 0;
+  for (auto s : samples)
+    total += s;
+
+  Bounds b{0, kStackSize};
+  auto [lo, hi] = b;
+  return total + lo + hi + gBootCount;
+}</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>5. Struct-Bound Templates &amp; Concepts</h3>
+            <p>Templated structs with <code>requires</code>, explicit/partial specializations, and struct-bound function templates.</p>
+<pre><code>template&lt;typename T&gt;
+concept Numeric = __is_arithmetic(T);
+
+template&lt;typename T&gt; requires Numeric&lt;T&gt;
+struct RingBuffer {
+private:
+  T sum;
+  friend T get_sum&lt;T&gt;(RingBuffer&lt;T&gt; *rb);
+public:
+  T head;
+};
+
+template&lt;typename T&gt;
+T get_sum(RingBuffer&lt;T&gt; *rb) { return rb-&gt;sum + rb-&gt;head; }</code></pre>
+          </div>
+
+          <div class="card">
+            <h3>6. C / C+ / C++ Interop (No extern "C")</h3>
+            <p>Global unnamespaced C+ functions link directly with plain C and C++ object files via <code>ld.lld</code>.</p>
+<pre><code>// math.c (compiled with clang)
+int c_add(int a, int b) { return a + b; }
+
+// engine.c+ (compiled with clang+)
+int c_add(int a, int b);
+int cplus_pow(int a, int b) { return a ` b; }
+
+// main.cpp (compiled with clang++ -fcplus)
+int c_add(int a, int b);
+int cplus_pow(int a, int b);
+int main() { return c_add(3, 4) + cplus_pow(2, 5) == 39 ? 0 : 1; }</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
+      <span>x86_64</span>
+    </div>
+  </footer>
+</body>
+</html>
