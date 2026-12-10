@@ -47,6 +47,23 @@ function indexSymbolsFromText(text, uri) {
   let pendingAccess = "public";
   let scopeDepth = 0;
 
+  const getDocAbove = (idx) => {
+    const out = [];
+    for (let j = idx - 1; j >= 0 && out.length < 6; j--) {
+      const t = lines[j].trim();
+      if (t.startsWith("//")) {
+        out.unshift(t.replace(/^\/\/\/?\s?/, ""));
+      } else if (t.startsWith("/*") || t.startsWith("*") || t.endsWith("*/")) {
+        out.unshift(t.replace(/^\/\*+\s?|\*+\/$/g, "").replace(/^\*\s?/, ""));
+      } else if (t.startsWith("template") || t.startsWith("requires")) {
+        continue;
+      } else {
+        break;
+      }
+    }
+    return out.filter(Boolean).join("\n");
+  };
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
@@ -168,6 +185,7 @@ function indexSymbolsFromText(text, uri) {
           name: m[1],
           kind: vscode.SymbolKind.Function,
           detail: line.trim().replace(/\s*\{$/, ""),
+          doc: getDocAbove(i),
           params: m[2].split(",").map((p) => p.trim()).filter(Boolean),
           uri,
           line: i,
@@ -282,6 +300,12 @@ function parseClangCompletions(stdout) {
 
     const item = new vscode.CompletionItem(label, kind);
     if (detail) item.detail = detail;
+    if (sig) {
+      const cleanSig = sig.replace(/\[#([^#]+)#\]/g, "$1 ").replace(/<#([^#]+)#>/g, "$1").replace(/\{#[^#]*#\}/g, "").trim();
+      if (cleanSig && cleanSig !== label) {
+        item.documentation = new vscode.MarkdownString("```cplus\n" + cleanSig + "\n```");
+      }
+    }
     item.insertText = label;
     items.push(item);
   }
@@ -463,6 +487,10 @@ function activate(context) {
                   : vscode.CompletionItemKind.Reference
             );
             item.detail = sym.detail;
+            if (sym.doc || sym.detail) {
+              const md = "```cplus\n" + sym.detail + "\n```" + (sym.doc ? "\n\n" + sym.doc : "");
+              item.documentation = new vscode.MarkdownString(md);
+            }
             item.insertText = sym.name;
             items.push(item);
           }
