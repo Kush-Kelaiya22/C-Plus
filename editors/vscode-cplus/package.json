@@ -2,7 +2,7 @@
   "name": "cplus",
   "publisher": "cplus",
   "displayName": "C+",
-  "description": "C+ (.c+, .h+) language support built on VS Code C/C++ with clang+ IntelliSense",
+  "description": "C+ (.c+, .h+) language support",
   "version": "1.0.0",
   "engines": {
     "vscode": "^1.75.0"
@@ -10,10 +10,6 @@
   "categories": [
     "Programming Languages"
   ],
-  "activationEvents": [
-    "onLanguage:cplus"
-  ],
-  "main": "./extension.js",
   "contributes": {
     "languages": [
       {
@@ -28,27 +24,7 @@
         "language": "cplus",
         "scopeName": "source.cplus",
         "path": "./syntaxes/cplus.tmLanguage.json"
-      },
-      {
-        "scopeName": "source.cplus.injection",
-        "path": "./syntaxes/cplus-injection.tmLanguage.json",
-        "injectTo": ["source.cplus"]
       }
-    ],
-    "configuration": {
-      "title": "C+",
-      "properties": {
-        "cplus.compilerPath": {
-          "type": "string",
-          "default": "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+",
-          "description": "Path to the clang+ compiler binary for IntelliSense and live diagnostics"
-        },
-        "cplus.diagnostics.enable": {
-          "type": "boolean",
-          "default": true,
-          "description": "Enable live clang+ -fsyntax-only diagnostics"
-        }
-      }
-    }
+    ]
   }
 }
