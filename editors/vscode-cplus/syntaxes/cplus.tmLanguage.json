@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "C+",
+  "scopeName": "source.cplus",
+  "patterns": [
+    { "include": "#cplus_extensions" },
+    { "include": "source.cpp" }
+  ],
+  "repository": {
+    "cplus_extensions": {
+      "patterns": [
+        {
+          "name": "storage.modifier.decorator.cplus",
+          "match": "@embed\\b|@[A-Za-z_][A-Za-z0-9_]*"
+        },
+        {
+          "name": "keyword.operator.power.cplus",
+          "match": "`=|`"
+        },
+        {
+          "name": "constant.language.cplus",
+          "match": "\\b__CPLUS__\\b"
+        }
+      ]
+    }
+  }
+}

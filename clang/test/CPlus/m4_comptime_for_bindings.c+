@@ -1,0 +1,41 @@
+// RUN: clang+ -fsyntax-only %s
+// RUN: not clang+ -DERR_PTR -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-FOR %s
+// RUN: not clang+ -DERR_VLA -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-FOR %s
+
+// ERR-FOR: error: range-based 'for' in C+ requires a compile-time-sized array
+
+consteval int sq(int x) { return x * x; }
+constexpr int k = sq(5);
+constinit int g = 42;
+static_assert(k == 25, "consteval/constexpr");
+
+struct Pair {
+  int first;
+  int second;
+};
+
+int test_m4() {
+  int arr[4] = {1, 2, 3, 4};
+  int sum = 0;
+  for (auto x : arr)
+    sum += x;
+
+  Pair p{10, 20};
+  auto [a, b] = p;
+  int arr2[2] = {3, 4};
+  const auto [x, y] = arr2;
+  return sum + a + b + x + y + g;
+}
+
+#ifdef ERR_PTR
+void bad_ptr(int *p) {
+  for (auto x : p) {}
+}
+#endif
+
+#ifdef ERR_VLA
+void bad_vla(int n) {
+  int vla[n];
+  for (auto x : vla) {}
+}
+#endif

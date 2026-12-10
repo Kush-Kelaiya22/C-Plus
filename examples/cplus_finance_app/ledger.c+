@@ -1,0 +1,26 @@
+#include "ledger.h+"
+
+namespace india {
+double rupee() { return 1.0; }
+}
+
+namespace nepal {
+double rupee() { return 0.625; }
+}
+
+void init_account(Account *acc, int id, const char *owner,
+                  Currency cur, double amount, double bonus) {
+  acc->id = id;
+  acc->owner = owner;
+  acc->currency = cur;
+  acc->amount = amount;
+  acc->secret_bonus = bonus;
+}
+
+double total_value(Account *acc) {
+  return acc->amount + acc->secret_bonus;
+}
+
+double compound_growth(double principal, double rate, int years) {
+  return principal * ((1.0 + rate) ` (double)years);
+}

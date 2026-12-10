@@ -1,0 +1,55 @@
+{
+  "name": "cplus-language",
+  "publisher": "cplus",
+  "displayName": "C+ Language Support",
+  "description": "Syntax highlighting and language configuration for C+ (.c+, .h+)",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:cplus"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "cplus",
+        "aliases": ["C+", "cplus"],
+        "extensions": [".c+", ".h+"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cplus",
+        "scopeName": "source.cplus",
+        "path": "./syntaxes/cplus.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "cplus",
+        "path": "./snippets/cplus.json"
+      }
+    ],
+    "configuration": {
+      "title": "C+",
+      "properties": {
+        "cplus.compilerPath": {
+          "type": "string",
+          "default": "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+",
+          "description": "Path to the clang+ compiler binary for live diagnostics"
+        },
+        "cplus.diagnostics.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable live clang+ -fsyntax-only diagnostics on save/open"
+        }
+      }
+    }
+  }
+}

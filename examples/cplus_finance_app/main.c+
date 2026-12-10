@@ -1,0 +1,39 @@
+#include "ledger.h+"
+
+int printf(const char *fmt, ...);
+
+consteval int app_version() { return 2026; }
+constexpr int kVersion = app_version();
+constinit int gProcessed = 0;
+
+struct Summary {
+  const char *name;
+  double net;
+};
+
+int main() {
+  Account a1{};
+  Account a2{};
+  init_account(&a1, 101, "Aarav", Currency::INR, 1000.0, 50.0);
+  init_account(&a2, 102, "Sita", Currency::NPR, 1000.0, 40.0);
+
+  Account *accounts[2] = {&a1, &a2};
+  for (auto acc : accounts) {
+    gProcessed++;
+    double base = total_value(acc);
+    double fx = (acc->currency == Currency::INR) ? india::rupee() : nepal::rupee();
+    double grown = compound_growth(base * fx, 0.10);
+    double net = apply_tax(grown, 0.15);
+
+    Identity *ident = acc;
+    Summary s{ident->owner, net};
+    auto [name, final_net] = s;
+    printf("[C+ v%d] Account(%s): base=%.2f, grown=%.2f, net=%.2f\n",
+           kVersion, name, base * fx, grown, final_net);
+  }
+
+  Portfolio<double> port{{100.0, 250.5, 149.5}};
+  printf("[C+ v%d] Processed=%d, PortfolioSum=%.2f\n",
+         kVersion, gProcessed, portfolio_sum(&port));
+  return 0;
+}

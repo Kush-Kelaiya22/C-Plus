@@ -1,0 +1,59 @@
+// RUN: clang+ -S -emit-llvm -o - %s | FileCheck %s
+// RUN: not clang+ -DERR_ENUM -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-ENUM %s
+// RUN: not clang+ -DERR_NAMED -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-NAMED %s
+// RUN: not clang+ -DERR_OVERLOAD -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-OVERLOAD %s
+// RUN: not clang+ -DERR_ADL -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-ADL %s
+
+namespace india {
+int rupee() { return 1; }
+}
+
+namespace nepal {
+int rupee() { return 2; }
+}
+
+using india::rupee;
+
+enum struct Color : unsigned char { Red = 1, Blue = 2 };
+enum class Status : int { Ok = 0, Err = 1 };
+
+// CHECK-LABEL: define dso_local {{.*}}@global_fn(
+int global_fn(int a, int b = 10) {
+  return a + b;
+}
+
+// CHECK-LABEL: define dso_local {{.*}}@test_scope_enum_defaults(
+// CHECK: call {{.*}}i32 @_ZN5india5rupeeEv()
+// CHECK: call {{.*}}i32 @_ZN5nepal5rupeeEv()
+// CHECK: call {{.*}}i32 @global_fn(i32 noundef 5, i32 noundef 10)
+int test_scope_enum_defaults() {
+  Color c = Color::Red;
+  Status s = Status::Ok;
+  return rupee() + nepal::rupee() + global_fn(5) +
+         (c == Color::Red ? 1 : 0) + (s == Status::Ok ? 1 : 0);
+}
+
+#ifdef ERR_ENUM
+// ERR-ENUM: error:
+int bad_enum = Color::Red;
+#endif
+
+#ifdef ERR_NAMED
+// ERR-NAMED: error:
+int bad_named = global_fn(.a = 5);
+#endif
+
+#ifdef ERR_OVERLOAD
+// ERR-OVERLOAD: error: redefinition of 'dup'
+void dup(int x) {}
+void dup(double x) {}
+#endif
+
+#ifdef ERR_ADL
+namespace adl_ns {
+struct S { int x; };
+void adl_fn(S s) {}
+}
+// ERR-ADL: error: use of undeclared identifier 'adl_fn'
+void test_adl(adl_ns::S s) { adl_fn(s); }
+#endif

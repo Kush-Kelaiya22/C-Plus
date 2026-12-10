@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C+ — Systems Language &amp; Clang/LLVM Compiler</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <nav class="nav-links">
+        <a href="#tour">Language</a>
+        <a href="#layout">Memory</a>
+        <a href="#install">Install</a>
+        <a href="#editors">Editors</a>
+        <a href="#spec">Spec</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Clang/LLVM 23.1.7 &middot; x86_64 &middot; __CPLUS__ == 202612L</p>
+          <h1>C, with deterministic composition and zero hidden runtime.</h1>
+          <p class="lede">
+            C+ extends C with offset-0 <code>@embed</code> struct composition, a right-associative
+            power operator (<code>`</code>), lexical namespaces, scoped enums, compile-time
+            evaluation, and struct-bound templates&mdash;linking directly with C and C++ object files
+            without <code>extern "C"</code>.
+          </p>
+          <div class="hero-actions">
+            <a href="#install" class="btn btn-primary">Install v0.1.0</a>
+            <a href="#tour" class="btn btn-secondary">Read the Tour</a>
+          </div>
+        </div>
+        <div class="hero-code">
+          <div class="code-header">
+            <span>account.c+</span>
+            <span>clang+ -fuse-ld=lld account.c+ -lm</span>
+          </div>
+<pre><code>struct Identity {
+protected:
+  int id;
+public:
+  const char *owner;
+};
+
+struct Account {
+  @embed Identity;
+  double balance;
+private:
+  double bonus;
+  friend double net_worth(Account *a);
+};
+
+double compound(double p, double r, int years = 3) {
+  return p * ((1.0 + r) ` (double)years);
+}</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="pillars">
+      <div class="container pillars-grid">
+        <article class="pillar">
+          <h2>Zero Hidden Runtime</h2>
+          <p>No vtables, no vptrs, no RTTI, and no implicit <code>this</code> pointer. Member functions and <code>= delete</code> are rejected at compile time.</p>
+        </article>
+        <article class="pillar">
+          <h2>Direct C &amp; C++ ABI</h2>
+          <p>Global unnamespaced symbols keep unmangled C linkage; <code>namespace</code> and <code>template</code> symbols use standard Itanium mangling.</p>
+        </article>
+        <article class="pillar">
+          <h2>Strict Simplicity</h2>
+          <p>No ADL, no function overloading, and no standalone function templates. Every lookup and instantiation is explicit.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="tour" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Language Tour</p>
+          <h2>Seven additions to C, nothing more.</h2>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="embed" role="tab">@embed &amp; friend</button>
+          <button class="tab" data-tab="power" role="tab">Power (` / `=)</button>
+          <button class="tab" data-tab="scope" role="tab">Namespaces &amp; Enums</button>
+          <button class="tab" data-tab="comptime" role="tab">Comptime &amp; Bindings</button>
+          <button class="tab" data-tab="templates" role="tab">Templates &amp; Concepts</button>
+        </div>
+
+        <div class="tab-panels">
+          <div class="tab-panel active" id="panel-embed">
+            <div class="panel-grid">
+              <div>
+                <h3>Deterministic Composition</h3>
+                <p><code>@embed</code> places embedded base structs contiguously at offset 0 in top-to-bottom declaration order, promotes fields into the outer struct, and permits implicit <code>Derived* &rarr; Base*</code> upcasting at any depth.</p>
+                <p>Only <code>friend</code> functions declared inside the struct may access <code>private:</code> members or <code>protected:</code> members of embedded bases.</p>
+              </div>
+<pre><code>struct A { int a; };
+struct B { int b; };
+struct C {
+  int c;
+  @embed A;
+  @embed B;
+};
+// __builtin_offsetof(C, a) == 0
+// __builtin_offsetof(C, b) == 4
+// __builtin_offsetof(C, c) == 8</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-power">
+            <div class="panel-grid">
+              <div>
+                <h3>Right-Associative Power Operator</h3>
+                <p>The backtick operator (<code>`</code>) binds tighter than <code>*</code> and <code>/</code>, associates right-to-left, and supports both integer and floating-point operands at compile time and runtime.</p>
+                <p>Signed negative integer exponents are evaluated in <code>double</code> and truncated toward zero into the operand type. Compound assignment (<code>`=</code>) is also supported.</p>
+              </div>
+<pre><code>static_assert((2 ` 3 ` 2) == 512);
+static_assert((3 * 2 ` 4) == 48);
+static_assert((2 ` -1) == 0);
+static_assert((-1 ` -3) == -1);
+
+int x = 3;
+x `= 4;        // 81
+double y = 2.0 ` 3.5;</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-scope">
+            <div class="panel-grid">
+              <div>
+                <h3>Lexical Scope Without Overloading</h3>
+                <p>Use <code>namespace</code> and <code>using</code> for explicit scope resolution without Argument-Dependent Lookup (ADL) or function overloading.</p>
+                <p><code>enum struct</code> / <code>enum class</code> enforce explicit underlying types with no implicit integer conversion. Functions support positional default arguments.</p>
+              </div>
+<pre><code>namespace india { int rupee() { return 1; } }
+namespace nepal { int rupee() { return 2; } }
+
+enum struct Currency : unsigned char { INR, NPR };
+
+int add(int a, int b = 10) { return a + b; }
+// india::rupee() + nepal::rupee() + add(5)</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-comptime">
+            <div class="panel-grid">
+              <div>
+                <h3>Compile-Time &amp; Stack-Array Iteration</h3>
+                <p><code>constexpr</code>, <code>constinit</code>, and <code>consteval</code> evaluate at compile time. Structured bindings unpack structs and compile-time-sized arrays.</p>
+                <p>Range-based <code>for</code> is restricted strictly to stack-allocated arrays whose size is known at compile time; pointers and VLAs are rejected.</p>
+              </div>
+<pre><code>consteval int sq(int x) { return x * x; }
+constexpr int k = sq(5);
+constinit int g = 42;
+
+int arr[4] = {1, 2, 3, 4};
+for (auto x : arr) { /* ... */ }
+
+auto [first, second] = pair;</code></pre>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="panel-templates">
+            <div class="panel-grid">
+              <div>
+                <h3>Struct-Bound Templates &amp; Concepts</h3>
+                <p><code>template&lt;...&gt;</code>, <code>requires</code>, and <code>concept</code> monomorphize via <code>linkonce_odr</code> COMDAT, with explicit and partial specializations.</p>
+                <p>Function templates are allowed only as a <code>friend</code> of a templated struct or when taking a templated struct parameter.</p>
+              </div>
+<pre><code>template&lt;typename T&gt;
+concept Numeric = __is_arithmetic(T);
+
+template&lt;typename T&gt; requires Numeric&lt;T&gt;
+struct Box { T val; };
+
+template&lt;typename T&gt;
+T unbox(Box&lt;T&gt; *b) { return b-&gt;val; }</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="layout" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Memory Model</p>
+          <h2>@embed Layout Guarantee</h2>
+          <p class="section-sub">Embedded bases are always laid out contiguously from offset 0 in declaration order, followed by non-embedded fields.</p>
+        </div>
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 120" class="layout-svg" role="img" aria-label="@embed memory layout diagram">
+            <rect x="10" y="24" width="180" height="64" fill="#EFE8DC" stroke="#1F1A17" stroke-width="1.5"/>
+            <text x="100" y="52" text-anchor="middle" font-family="monospace" font-size="14" fill="#1F1A17">@embed BaseA</text>
+            <text x="100" y="72" text-anchor="middle" font-family="monospace" font-size="11" fill="#6B6259">offset 0</text>
+
+            <rect x="190" y="24" width="180" height="64" fill="#EFE8DC" stroke="#1F1A17" stroke-width="1.5"/>
+            <text x="280" y="52" text-anchor="middle" font-family="monospace" font-size="14" fill="#1F1A17">@embed BaseB</text>
+            <text x="280" y="72" text-anchor="middle" font-family="monospace" font-size="11" fill="#6B6259">offset sizeof(BaseA)</text>
+
+            <rect x="370" y="24" width="210" height="64" fill="#F7F3EC" stroke="#A84420" stroke-width="1.5"/>
+            <text x="475" y="52" text-anchor="middle" font-family="monospace" font-size="14" fill="#A84420">Outer Fields</text>
+            <text x="475" y="72" text-anchor="middle" font-family="monospace" font-size="11" fill="#6B6259">in declaration order</text>
+
+            <rect x="580" y="24" width="170" height="64" fill="#E6DFD3" stroke="#6B6259" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <text x="665" y="52" text-anchor="middle" font-family="monospace" font-size="13" fill="#6B6259">No vptr / RTTI</text>
+            <text x="665" y="72" text-anchor="middle" font-family="monospace" font-size="11" fill="#6B6259">0 bytes overhead</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Installation</p>
+          <h2>Prebuilt Binaries or Source Build</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Prebuilt Linux x86_64 (v0.1.0)</h3>
+            <p>Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
+            <div class="cmd-block">
+              <code>tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
+export PATH="$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH"
+clang+ --version</code>
+              <button class="copy-btn" data-copy="tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz&#10;export PATH=&quot;$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH&quot;&#10;clang+ --version">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Build from Source</h3>
+            <p>Requires CMake, Ninja, and Clang/LLD.</p>
+            <div class="cmd-block">
+              <code>cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="X86" -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON
+ninja -C build clang lld</code>
+              <button class="copy-btn" data-copy="cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; -DLLVM_TARGETS_TO_BUILD=&quot;X86&quot; -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON&#10;ninja -C build clang lld">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="editors" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Tooling</p>
+          <h2>Editor Support</h2>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>VS Code</h3>
+            <p>C/C++ + C+ syntax highlighting, snippets, <code>@embed</code>/keyword autocomplete, hover docs, and live <code>clang+ -fsyntax-only</code> diagnostics.</p>
+            <div class="cmd-block">
+              <code>cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code>
+              <button class="copy-btn" data-copy="cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Vim &amp; Neovim</h3>
+            <p>Filetype detection (<code>.c+</code>, <code>.h+</code>), syntax, <code>cpluscomplete#Complete</code> omnifunc, quickfix <code>compiler cplus</code>, and Neovim <code>vim.diagnostic</code>.</p>
+            <div class="cmd-block">
+              <code>set rtp+=/path/to/C+/editors/vim-cplus</code>
+              <button class="copy-btn" data-copy="set rtp+=/path/to/C+/editors/vim-cplus">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="spec" class="section">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Reference</p>
+          <h2>Compiler &amp; Driver Summary</h2>
+        </div>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>clang+</code> / <code>c+</code></td>
+              <td>Enables C+ mode and defines <code>__CPLUS__=202612L</code> with zero flags</td>
+            </tr>
+            <tr>
+              <td><code>clang++ -fcplus</code></td>
+              <td>Enables C+ mode in C++ (rejected with driver error on plain <code>clang</code>)</td>
+            </tr>
+            <tr>
+              <td>Extensions</td>
+              <td><code>.c+</code> (<code>TY_CPlus</code>), <code>.h+</code> (<code>TY_CPlusHeader</code>)</td>
+            </tr>
+            <tr>
+              <td>Forbidden</td>
+              <td>Member functions, <code>virtual</code>, <code>= delete</code>, <code>this</code>, vtables, RTTI, ADL, overloading, standalone function templates</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
+      <span>x86_64</span>
+    </div>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

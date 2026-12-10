@@ -1,0 +1,87 @@
+// RUN: clang+ -fsyntax-only %s
+// RUN: not clang+ -DERR_PRIV -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-PRIV %s
+// RUN: not clang+ -DERR_DOWNCAST -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-DOWNCAST %s
+// RUN: not clang+ -DERR_DUPFIELD -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-DUPFIELD %s
+// RUN: not clang+ -DERR_METHOD -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-METHOD %s
+// RUN: not clang+ -DERR_VIRTUAL -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-VIRTUAL %s
+// RUN: not clang+ -DERR_DELETE -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-DELETE %s
+
+struct A {
+protected:
+  int prot_a;
+public:
+  int a;
+};
+
+struct B {
+  int b;
+};
+
+struct C {
+  int c;
+  @embed A;
+  @embed B;
+private:
+  int secret;
+  friend int read_c(C *p);
+};
+
+// @embed bases are placed contiguously at offset 0 in top-to-bottom order,
+// followed by non-@embed fields in declaration order.
+static_assert(__builtin_offsetof(C, a) == 4, "A::a at 4");
+static_assert(__builtin_offsetof(C, b) == 8, "B::b at 8");
+static_assert(__builtin_offsetof(C, c) == 12, "C::c after @embed bases");
+static_assert(sizeof(C) == 20, "C size includes prot_a, a, b, c, secret");
+
+int read_c(C *p) {
+  return p->secret + p->prot_a + p->a + p->b + p->c;
+}
+
+struct D {
+  @embed C;
+  int d;
+};
+
+int test_upcast(D *dp) {
+  C *cp = dp;
+  A *ap = dp;
+  return dp->a + cp->b + ap->a + dp->d;
+}
+
+#ifdef ERR_PRIV
+// ERR-PRIV: error: 'secret' is a private member of 'C'
+int bad_priv(C *p) { return p->secret; }
+#endif
+
+#ifdef ERR_DOWNCAST
+// ERR-DOWNCAST: error:
+D *bad_downcast(A *ap) { return ap; }
+#endif
+
+#ifdef ERR_DUPFIELD
+// ERR-DUPFIELD: error: duplicate member 'a'
+struct BadDup {
+  @embed A;
+  int a;
+};
+#endif
+
+#ifdef ERR_METHOD
+// ERR-METHOD: error: member functions are forbidden in C+ structs
+struct BadMethod {
+  int x;
+  int foo() { return 1; }
+};
+#endif
+
+#ifdef ERR_VIRTUAL
+// ERR-VIRTUAL: error: virtual functions are forbidden in C+ structs
+struct BadVirtual {
+  virtual int foo() { return 1; }
+};
+#endif
+
+#ifdef ERR_DELETE
+// ERR-DELETE: error: deleted functions ('= delete') are forbidden in C+
+void bad_del() = delete;
+#endif

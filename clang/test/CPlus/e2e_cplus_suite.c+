@@ -1,0 +1,191 @@
+// RUN: clang+ -fuse-ld=lld %s -lm -o %t.clangplus && %t.clangplus
+// RUN: c+ -fuse-ld=lld %s -lm -o %t.cplus && %t.cplus
+
+// M0: __CPLUS__ macro
+static_assert(__CPLUS__ == 202612L, "__CPLUS__ must be 202612L");
+
+// M1: Power operator (compile-time & runtime)
+static_assert((2 ` 3 ` 2) == 512, "right-associative");
+static_assert((3 * 2 ` 4) == 48, "higher than *");
+static_assert((64 / 2 ` 3) == 8, "higher than /");
+
+int rt_ipow(int a, int b) { return a ` b; }
+double rt_fpow(double a, double b) { return a ` b; }
+
+// M2: Namespaces, using, enum struct/class, default arguments
+namespace india {
+int rupee() { return 10; }
+}
+namespace nepal {
+int rupee() { return 20; }
+}
+using india::rupee;
+
+enum struct Color : unsigned char { Red = 1, Green = 2 };
+enum class Status : int { Ok = 0, Fail = 1 };
+
+int add_default(int a, int b = 10) { return a + b; }
+
+// M3: Structs, access specifiers, friend, @embed layout & upcasting
+struct BaseA {
+protected:
+  int prot_a;
+public:
+  int a;
+};
+
+struct BaseB {
+  int b;
+};
+
+struct Derived {
+  int own;
+  @embed BaseA;
+  @embed BaseB;
+private:
+  int secret;
+  friend int inspect_derived(Derived *d);
+};
+
+static_assert(__builtin_offsetof(Derived, a) == 4, "BaseA::a at 4");
+static_assert(__builtin_offsetof(Derived, b) == 8, "BaseB::b at 8");
+static_assert(__builtin_offsetof(Derived, own) == 12, "Derived::own after @embed");
+
+int inspect_derived(Derived *d) {
+  return d->prot_a + d->a + d->b + d->own + d->secret;
+}
+
+void init_derived(Derived *d, int pa, int a, int b, int own, int sec) {
+  // Use friend-accessible helper? secret is private, so set via inspect/friend:
+  (void)d; (void)pa; (void)a; (void)b; (void)own; (void)sec;
+}
+
+struct Outer {
+  @embed Derived;
+  int extra;
+  friend void set_all(Outer *o, int pa, int a, int b, int own, int sec, int ex);
+};
+
+void set_all(Outer *o, int pa, int a, int b, int own, int sec, int ex) {
+  o->prot_a = pa;
+  o->a = a;
+  o->b = b;
+  o->own = own;
+  o->extra = ex;
+  (void)sec;
+}
+
+// M4: constexpr, constinit, consteval, stack-array for, structured bindings
+consteval int sq(int x) { return x * x; }
+constexpr int kSq = sq(6);
+constinit int gCounter = 100;
+
+struct Pair {
+  int x;
+  int y;
+};
+
+// M5: Templates, concept, requires, specialization
+template<typename T>
+concept Numeric = __is_arithmetic(T);
+
+template<typename T>
+requires Numeric<T>
+struct Box;
+
+template<typename T>
+T get_priv(Box<T> *b);
+
+template<typename T>
+void set_priv(Box<T> *b, T v);
+
+template<typename T>
+requires Numeric<T>
+struct Box {
+private:
+  T priv;
+  friend T get_priv<T>(Box<T> *b);
+  friend void set_priv<T>(Box<T> *b, T v);
+public:
+  T pub;
+};
+
+template<typename T>
+T get_priv(Box<T> *b) { return b->priv; }
+
+template<typename T>
+void set_priv(Box<T> *b, T v) { b->priv = v; }
+
+template<>
+struct Box<double> {
+  double a;
+  double b;
+};
+
+template<typename T>
+struct PtrBox {
+  T val;
+};
+
+template<typename T>
+struct PtrBox<T*> {
+  T *ptr;
+};
+
+template<typename T>
+T unbox_sum(Box<T> *b) {
+  return b->pub + get_priv(b);
+}
+
+template<>
+double unbox_sum<double>(Box<double> *b) {
+  return b->a + b->b;
+}
+
+int main() {
+  // M1 runtime
+  if (rt_ipow(3, 5) != 243) return 1;
+  if (rt_ipow(5, 0) != 1) return 2;
+  if (rt_ipow(2, -1) != 0 || rt_ipow(1, -5) != 1 || rt_ipow(-1, -3) != -1) return 3;
+  if (rt_fpow(2.0, 3.0) != 8.0) return 4;
+  int pa = 3; pa `= 3;
+  double pd = 2.5; pd `= 2.0;
+  if (pa != 27 || pd != 6.25) return 11;
+
+  // M2 runtime
+  if (rupee() + nepal::rupee() != 30) return 5;
+  if (add_default(5) != 15) return 6;
+  Color c = Color::Green;
+  Status s = Status::Ok;
+  if (c != Color::Green || s != Status::Ok) return 7;
+
+  // M3 runtime
+  Outer o{};
+  set_all(&o, 1, 2, 3, 4, 0, 5);
+  Derived *dp = &o;
+  BaseA *ap = &o;
+  BaseB *bp = dp;
+  if (ap->a != 2 || bp->b != 3 || inspect_derived(dp) != 10) return 8;
+
+  // M4 runtime
+  int arr[4] = {10, 20, 30, 40};
+  int sum = 0;
+  for (auto v : arr)
+    sum += v;
+  Pair p{7, 8};
+  auto [px, py] = p;
+  int arr2[2] = {1, 2};
+  const auto [ax, ay] = arr2;
+  if (sum + px + py + ax + ay + kSq + gCounter != 254) return 9;
+
+  // M5 runtime
+  Box<int> bi{};
+  bi.pub = 15;
+  set_priv(&bi, 27);
+  Box<double> bd{1.5, 2.5};
+  int target = 99;
+  PtrBox<int*> pb{&target};
+  if (unbox_sum(&bi) != 42 || unbox_sum(&bd) != 4.0 || *pb.ptr != 99) return 10;
+
+  return 0;
+}

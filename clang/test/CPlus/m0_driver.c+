@@ -1,0 +1,20 @@
+// RUN: clang+ -fsyntax-only %s
+// RUN: c+ -fsyntax-only %s
+// RUN: %clangxx -fcplus -x c++ -fsyntax-only %s
+// RUN: not %clang -fcplus -x c -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR %s
+// RUN: %clang -DPLAIN_C -x c -fsyntax-only %s
+
+// ERR: error: unsupported option '-fcplus'
+
+#ifdef PLAIN_C
+#  ifdef __CPLUS__
+#    error "__CPLUS__ must not be defined in plain C"
+#  endif
+#else
+#  ifndef __CPLUS__
+#    error "__CPLUS__ must be defined in C+ mode"
+#  endif
+_Static_assert(__CPLUS__ == 202612L, "__CPLUS__ must be 202612L");
+#endif
+
+int m0_driver_ok(void) { return 0; }

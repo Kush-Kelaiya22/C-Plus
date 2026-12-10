@@ -1,0 +1,92 @@
+// RUN: clang+ -S -emit-llvm -o - %s | FileCheck %s
+// RUN: clang+ -cc1 -fcplus -dump-tokens %s 2>&1 | FileCheck --check-prefix=TOK %s
+// RUN: not %clang -x c -fsyntax-only %s 2>&1 | FileCheck --check-prefix=PLAINC %s
+// RUN: %clangxx -DPLAIN_CXX -x c++ -fsyntax-only %s
+
+// PLAINC: error:
+// TOK: backtick '`'
+// TOK: backtickequal '`='
+
+#ifdef PLAIN_CXX
+// Plain C++ operator overloading must still map each opcode to the right
+// operator after BO_Power/BO_PowerAssign were added to the opcode list.
+struct V { int x; };
+constexpr V operator*(V a, V b) { return {a.x * b.x}; }
+constexpr V &operator*=(V &a, V b) { a.x *= b.x; return a; }
+constexpr V operator,(V a, V b) { return {a.x + b.x}; }
+constexpr int check() {
+  V a{3}, b{4};
+  V c = a * b;
+  c *= V{2};
+  V d = (a, b);
+  return c.x + d.x;
+}
+static_assert(check() == 31, "operator mapping intact");
+#else
+
+_Static_assert((2 ` 3 ` 2) == 512, "right-associative power");
+_Static_assert((3 * 2 ` 4) == 48, "power higher than *");
+_Static_assert((64 / 2 ` 3) == 8, "power higher than /");
+
+// Signed negative exponents are computed in double and truncated toward zero.
+_Static_assert((2 ` -1) == 0, "0.5 truncates to 0");
+_Static_assert((1 ` -5) == 1, "1^-5 == 1");
+_Static_assert((-1 ` -3) == -1, "(-1)^-3 == -1");
+_Static_assert((-1 ` -2) == 1, "(-1)^-2 == 1");
+_Static_assert((-2 ` -1) == 0, "-0.5 truncates to 0");
+
+constexpr int cpow_assign(int b, int e) {
+  int r = b;
+  r `= e;
+  return r;
+}
+_Static_assert(cpow_assign(3, 3) == 27, "compound power");
+_Static_assert(cpow_assign(-1, -3) == -1, "compound negative exponent");
+
+constexpr double dpow_assign(double b, double e) {
+  b `= e;
+  return b;
+}
+_Static_assert(dpow_assign(2.0, 10.0) == 1024.0, "compound float power");
+
+// CHECK-LABEL: define dso_local {{.*}}@fpow(
+// CHECK: call double @llvm.pow.f64(double
+double fpow(double a, double b) {
+  return a ` b;
+}
+
+// CHECK-LABEL: define dso_local {{.*}}@ipow(
+// CHECK: icmp slt i32
+// CHECK: sitofp i32
+// CHECK: call double @llvm.pow.f64(double
+// CHECK: call i32 @llvm.fptosi.sat.i32.f64(double
+// CHECK: icmp ne i32
+// CHECK: lshr i32
+int ipow(int a, int b) {
+  return a ` b;
+}
+
+// Unsigned operands never take the negative-exponent path.
+// CHECK-LABEL: define dso_local {{.*}}@upow(
+// CHECK-NOT: fptosi.sat
+// CHECK: lshr i32
+// CHECK: ret i32
+unsigned upow(unsigned a, unsigned b) {
+  return a ` b;
+}
+
+// CHECK-LABEL: define dso_local {{.*}}@ipow_assign(
+// CHECK: call i32 @llvm.fptosi.sat.i32.f64(double
+// CHECK: store i32
+int ipow_assign(int a, int b) {
+  a `= b;
+  return a;
+}
+
+// CHECK-LABEL: define dso_local {{.*}}@fpow_assign(
+// CHECK: call double @llvm.pow.f64(double
+double fpow_assign(double a, double b) {
+  a `= b;
+  return a;
+}
+#endif

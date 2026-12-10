@@ -1,0 +1,58 @@
+#pragma once
+
+double apply_tax(double amount, double rate);
+
+namespace india {
+double rupee();
+}
+
+namespace nepal {
+double rupee();
+}
+
+enum struct Currency : unsigned char { INR, NPR };
+
+struct Identity {
+protected:
+  int id;
+public:
+  const char *owner;
+};
+
+struct Balance {
+  double amount;
+};
+
+struct Account {
+  Currency currency;
+  @embed Identity;
+  @embed Balance;
+private:
+  double secret_bonus;
+  friend void init_account(Account *acc, int id, const char *owner,
+                           Currency cur, double amount, double bonus);
+  friend double total_value(Account *acc);
+};
+
+void init_account(Account *acc, int id, const char *owner,
+                  Currency cur, double amount, double bonus);
+double total_value(Account *acc);
+
+double compound_growth(double principal, double rate, int years = 3);
+
+template<typename T>
+concept Numeric = __is_arithmetic(T);
+
+template<typename T>
+requires Numeric<T>
+struct Portfolio {
+  T items[3];
+};
+
+template<typename T>
+T portfolio_sum(Portfolio<T> *p) {
+  T total = 0;
+  for (auto x : p->items)
+    total += x;
+  return total;
+}
