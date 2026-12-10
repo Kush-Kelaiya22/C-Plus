@@ -24,16 +24,20 @@
       <div class="container">
         <p class="eyebrow">Setup</p>
         <h1>Install &amp; Editor Tooling</h1>
-        <p class="lede">Install the prebuilt <code>x86_64</code> Linux toolchain, build from source, and configure VS Code, Vim, or Neovim.</p>
+        <p class="lede">Install the prebuilt <code>x86_64</code> Linux toolchain, compile your first C+ program, build from source, and configure VS Code, Vim, or Neovim.</p>
       </div>
     </section>
 
     <section class="section">
       <div class="container">
+        <div class="section-head">
+          <h2>1. Prebuilt Toolchain (Linux x86_64)</h2>
+          <p class="section-sub">Download <code>cplus-v0.1.0-linux-x86_64.tar.gz</code> and its <code>.sha256</code> file from the <a href="https://github.com/Kush-Kelaiya22/C-Plus/releases/tag/v0.1.0">v0.1.0 Release</a>. Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
+        </div>
         <div class="two-col">
           <div class="card">
-            <h3>Prebuilt Linux x86_64 (v0.1.0)</h3>
-            <p>Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
+            <h3>Verify &amp; Extract</h3>
+            <p>Verify the archive checksum and extract it to <code>/opt/cplus</code> (or your home directory).</p>
             <div class="cmd-block">
               <code>sha256sum -c cplus-v0.1.0-linux-x86_64.tar.gz.sha256
 tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
@@ -43,13 +47,17 @@ clang+ --version</code>
             </div>
           </div>
           <div class="card">
-            <h3>Build from Source</h3>
-            <p>Requires CMake, Ninja, and Clang/LLD.</p>
+            <h3>Compile &amp; Run</h3>
+            <p>Pass <code>-fuse-ld=lld</code> and <code>-lm</code> when using the power operator (<code>`</code> / <code>`=</code>).</p>
             <div class="cmd-block">
-              <code>cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="X86" -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON
-ninja -C build clang lld
-./build/bin/llvm-lit -v clang/test/CPlus</code>
-              <button class="copy-btn" data-copy="cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; -DLLVM_TARGETS_TO_BUILD=&quot;X86&quot; -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON&#10;ninja -C build clang lld&#10;./build/bin/llvm-lit -v clang/test/CPlus">Copy</button>
+              <code>clang+ -fuse-ld=lld hello.c+ -lm -o hello
+./hello
+
+# Multi-file C + C+ + C++ interop (no extern "C"):
+clang -c helper.c -o helper.o
+clang+ -c app.c+ -o app.o
+clang -fuse-ld=lld helper.o app.o -lm -o app</code>
+              <button class="copy-btn" data-copy="clang+ -fuse-ld=lld hello.c+ -lm -o hello&#10;./hello">Copy</button>
             </div>
           </div>
         </div>
@@ -59,12 +67,40 @@ ninja -C build clang lld
     <section class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <h2>Editor Support</h2>
+          <h2>2. Build from Source</h2>
+          <p class="section-sub">Requires <code>git</code>, <code>cmake</code> (&ge; 3.20), <code>ninja</code>, and <code>clang</code>/<code>clang++</code>.</p>
         </div>
-        <div class="two-col">
+        <div class="card">
+          <h3>Configure, Build &amp; Run C+ Test Suite</h3>
+          <p>Targets <code>x86_64</code> with <code>lld</code> and the C+ <code>llvm-lit</code> test suite.</p>
+          <div class="cmd-block">
+            <code>git clone https://github.com/Kush-Kelaiya22/C-Plus.git
+cd C-Plus
+cmake -S llvm -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DLLVM_ENABLE_PROJECTS="clang;lld" \
+  -DLLVM_TARGETS_TO_BUILD="X86" \
+  -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON \
+  -DLLVM_INCLUDE_TESTS=ON
+ninja -C build clang lld FileCheck not count llvm-config
+./build/bin/llvm-lit -v clang/test/CPlus</code>
+            <button class="copy-btn" data-copy="git clone https://github.com/Kush-Kelaiya22/C-Plus.git&#10;cd C-Plus&#10;cmake -S llvm -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; -DLLVM_TARGETS_TO_BUILD=&quot;X86&quot; -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON -DLLVM_INCLUDE_TESTS=ON&#10;ninja -C build clang lld FileCheck not count llvm-config&#10;./build/bin/llvm-lit -v clang/test/CPlus">Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>3. Editor Support</h2>
+          <p class="section-sub">Full syntax highlighting, autocomplete, Go to Definition, hover docs, formatting, and live <code>clang+</code> diagnostics.</p>
+        </div>
+        <div class="three-col">
           <div class="card">
             <h3>VS Code</h3>
-            <p>C/C++ + C+ syntax highlighting, snippets, <code>@embed</code>/keyword autocomplete, hover docs, and live <code>clang+ -fsyntax-only</code> diagnostics.</p>
+            <p>Install the extension and point <code>cplus.compilerPath</code> in <code>settings.json</code> to your <code>clang+</code> binary.</p>
             <div class="cmd-block">
               <code>mkdir -p ~/.vscode/extensions
 cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code>
@@ -72,11 +108,24 @@ cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code
             </div>
           </div>
           <div class="card">
-            <h3>Vim &amp; Neovim</h3>
-            <p>Filetype detection (<code>.c+</code>, <code>.h+</code>), syntax, <code>cpluscomplete#Complete</code> omnifunc, quickfix <code>compiler cplus</code>, and Neovim <code>vim.diagnostic</code>.</p>
+            <h3>Vim</h3>
+            <p>Adds <code>.c+</code>/<code>.h+</code> filetype detection, syntax, <code>cpluscomplete#Complete</code> omnifunc, and <code>:make</code> quickfix via <code>clang+</code>.</p>
             <div class="cmd-block">
               <code>set rtp+=/path/to/C-Plus/editors/vim-cplus</code>
               <button class="copy-btn" data-copy="set rtp+=/path/to/C-Plus/editors/vim-cplus">Copy</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Neovim (lazy.nvim)</h3>
+            <p>Adds <code>vim.diagnostic</code> on save/open, <code>gd</code> Go to Definition, and <code>K</code> hover docs.</p>
+            <div class="cmd-block">
+              <code>{
+  dir = "/path/to/C-Plus/editors/vim-cplus",
+  config = function()
+    require("cplus").setup({ compiler = "clang+" })
+  end,
+}</code>
+              <button class="copy-btn" data-copy="{ dir = &quot;/path/to/C-Plus/editors/vim-cplus&quot;, config = function() require(&quot;cplus&quot;).setup({ compiler = &quot;clang+&quot; }) end }">Copy</button>
             </div>
           </div>
         </div>
