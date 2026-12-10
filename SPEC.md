@@ -74,7 +74,7 @@ C+ adds two new tokens:
 - **`@embed` Composition & Layout:**
   - `@embed Base;` places all `@embed` base structs contiguously starting at **offset 0** in top-to-bottom declaration order, followed by all non-`@embed` fields in declaration order.
   - Inherited fields are promoted directly into the outer struct; duplicate field names across `@embed` bases and the outer struct are rejected.
-  - Implicit `Derived* -> Base*` pointer conversion is allowed at any `@embed` depth; implicit `Base* -> Derived*` is forbidden.
+  - A pointer to an outer struct converts implicitly to a pointer to any of its `@embed` base structs at any nesting depth (upcasting, `Outer* -> Base*`); converting in the reverse direction (`Base* -> Outer*`) is not allowed implicitly.
 
 ---
 
