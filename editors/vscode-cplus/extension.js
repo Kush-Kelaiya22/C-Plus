@@ -130,6 +130,10 @@ function collectProjectData(document) {
   return { symbols: allSymbols, scopes: allScopes };
 }
 
+const FORBIDDEN_CXX = new Set([
+  "virtual", "this", "delete", "dynamic_cast", "typeid", "try", "catch", "throw"
+]);
+
 function parseClangCompletions(stdout) {
   const items = [];
   const seen = new Set();
@@ -138,7 +142,7 @@ function parseClangCompletions(stdout) {
     const rest = line.slice("COMPLETION: ".length);
     const sep = rest.indexOf(" : ");
     const label = (sep >= 0 ? rest.slice(0, sep) : rest).trim();
-    if (!label || label === "Pattern" || seen.has(label)) continue;
+    if (!label || label === "Pattern" || FORBIDDEN_CXX.has(label) || seen.has(label)) continue;
     seen.add(label);
 
     const sig = sep >= 0 ? rest.slice(sep + 3) : "";
