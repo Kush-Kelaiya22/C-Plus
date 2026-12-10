@@ -8,11 +8,11 @@ See [SPEC.md](SPEC.md) for the full language specification.
 
 ## 1. Install Prebuilt Binaries (`x86_64` Linux)
 
-Download `cplus-v0.1.0-linux-x86_64.tar.gz` from the **v0.1.0** GitHub Release:
+Download `cplus-v1.0.0-linux-x86_64.tar.gz` from the **v1.0.0** GitHub Release:
 
 ```bash
-tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
-export PATH="$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH"
+tar -xzf cplus-v1.0.0-linux-x86_64.tar.gz
+export PATH="$PWD/cplus-v1.0.0-linux-x86_64/bin:$PATH"
 clang+ --version
 ```
 

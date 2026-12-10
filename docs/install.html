@@ -32,18 +32,18 @@
       <div class="container">
         <div class="section-head">
           <h2>1. Prebuilt Toolchain (Linux x86_64)</h2>
-          <p class="section-sub">Download <code>cplus-v0.1.0-linux-x86_64.tar.gz</code> and its <code>.sha256</code> file from the <a href="https://github.com/Kush-Kelaiya22/C-Plus/releases/tag/v0.1.0">v0.1.0 Release</a>. Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
+          <p class="section-sub">Download <code>cplus-v1.0.0-linux-x86_64.tar.gz</code> and <code>SHA256SUMS.txt</code> from the <a href="https://github.com/Kush-Kelaiya22/C-Plus/releases/tag/v1.0.0">v1.0.0 Release</a>. Includes <code>clang+</code>, <code>c+</code>, <code>clang</code>, <code>clang++</code>, <code>lld</code>, and Clang 23 resource headers.</p>
         </div>
         <div class="two-col">
           <div class="card">
             <h3>Verify &amp; Extract</h3>
             <p>Verify the archive checksum and extract it to <code>/opt/cplus</code> (or your home directory).</p>
             <div class="cmd-block">
-              <code>sha256sum -c cplus-v0.1.0-linux-x86_64.tar.gz.sha256
-tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz
-export PATH="$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH"
+              <code>sha256sum -c SHA256SUMS.txt --ignore-missing
+tar -xzf cplus-v1.0.0-linux-x86_64.tar.gz
+export PATH="$PWD/cplus-v1.0.0-linux-x86_64/bin:$PATH"
 clang+ --version</code>
-              <button class="copy-btn" data-copy="sha256sum -c cplus-v0.1.0-linux-x86_64.tar.gz.sha256&#10;tar -xzf cplus-v0.1.0-linux-x86_64.tar.gz&#10;export PATH=&quot;$PWD/cplus-v0.1.0-linux-x86_64/bin:$PATH&quot;&#10;clang+ --version">Copy</button>
+              <button class="copy-btn" data-copy="sha256sum -c SHA256SUMS.txt --ignore-missing&#10;tar -xzf cplus-v1.0.0-linux-x86_64.tar.gz&#10;export PATH=&quot;$PWD/cplus-v1.0.0-linux-x86_64/bin:$PATH&quot;&#10;clang+ --version">Copy</button>
             </div>
           </div>
           <div class="card">
