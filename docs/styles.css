@@ -311,6 +311,8 @@ pre {
   background: var(--paper);
   border: 1px solid var(--border);
   padding: 24px;
+  display: flex;
+  flex-direction: column;
 }
 
 .card h3 {
@@ -321,6 +323,12 @@ pre {
   color: var(--muted);
   font-size: 0.94rem;
   margin: 0 0 16px;
+}
+
+.card .btn,
+.card .cmd-block,
+.card pre {
+  margin-top: auto;
 }
 
 .callout {
