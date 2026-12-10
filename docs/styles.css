@@ -52,7 +52,10 @@ p code, li code, td code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 60px;
+  min-height: 58px;
+  padding: 10px 0;
+  flex-wrap: wrap;
+  gap: 10px 20px;
 }
 
 .brand {
@@ -409,7 +412,15 @@ pre {
   gap: 12px;
 }
 
-@media (max-width: 820px) {
+.hero-grid > *,
+.pillars-grid > *,
+.panel-grid > *,
+.two-col > *,
+.three-col > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
   .hero-grid,
   .pillars-grid,
   .panel-grid,
@@ -417,8 +428,34 @@ pre {
   .three-col {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 640px) {
   .nav-links {
+    width: 100%;
     gap: 14px;
-    font-size: 0.84rem;
+    font-size: 0.85rem;
+    flex-wrap: wrap;
+  }
+  .code-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hero-actions .btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .card,
+  .tab-panel {
+    padding: 18px;
+  }
+  pre,
+  .cmd-block {
+    font-size: 0.78rem;
+  }
+  .spec-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
