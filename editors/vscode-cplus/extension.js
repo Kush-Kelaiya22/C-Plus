@@ -41,31 +41,56 @@ function indexSymbolsFromText(text, uri) {
 
   let curScope = null;
   let curStruct = null;
+  let pendingScope = null;
+  let pendingStruct = null;
   let scopeDepth = 0;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
 
-    if ((m = line.match(/^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/))) {
-      curScope = m[1];
-      curStruct = null;
+    if (pendingStruct && line.includes("{")) {
+      curStruct = pendingStruct;
+      pendingStruct = null;
+      curScope = null;
       scopeDepth = 1;
-      symbols.push({ name: m[1], kind: vscode.SymbolKind.Namespace, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
       continue;
     }
-    if ((m = line.match(/^\s*enum\s+(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\{(.*)$/))) {
-      const enumName = m[1];
-      symbols.push({ name: enumName, kind: vscode.SymbolKind.Enum, detail: line.trim(), uri, line: i, col: line.indexOf(enumName) });
-      const body = m[2];
-      for (const item of body.split(",")) {
-        const em = item.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)/);
-        if (em) addScopeMember(enumName, { name: em[1], kind: vscode.CompletionItemKind.EnumMember, detail: enumName });
-      }
-      if (!line.includes("}")) {
-        curScope = enumName;
+    if (pendingScope && line.includes("{")) {
+      curScope = pendingScope;
+      pendingScope = null;
+      curStruct = null;
+      scopeDepth = 1;
+      continue;
+    }
+
+    if ((m = line.match(/^\s*namespace\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\{?)/))) {
+      symbols.push({ name: m[1], kind: vscode.SymbolKind.Namespace, detail: line.trim(), uri, line: i, col: line.indexOf(m[1]) });
+      if (m[2] === "{") {
+        curScope = m[1];
         curStruct = null;
         scopeDepth = 1;
+      } else {
+        pendingScope = m[1];
+      }
+      continue;
+    }
+    if ((m = line.match(/^\s*enum\s+(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)[^{;]*(?:\{(.*))?$/))) {
+      const enumName = m[1];
+      symbols.push({ name: enumName, kind: vscode.SymbolKind.Enum, detail: line.trim(), uri, line: i, col: line.indexOf(enumName) });
+      if (line.includes("{")) {
+        const body = m[2] || "";
+        for (const item of body.split(",")) {
+          const em = item.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)/);
+          if (em) addScopeMember(enumName, { name: em[1], kind: vscode.CompletionItemKind.EnumMember, detail: enumName });
+        }
+        if (!line.includes("}")) {
+          curScope = enumName;
+          curStruct = null;
+          scopeDepth = 1;
+        }
+      } else if (!line.includes(";")) {
+        pendingScope = enumName;
       }
       continue;
     }
@@ -78,6 +103,8 @@ function indexSymbolsFromText(text, uri) {
         curStruct = sName;
         curScope = null;
         scopeDepth = 1;
+      } else if (!line.includes("{") && !line.includes(";")) {
+        pendingStruct = sName;
       }
       continue;
     }
