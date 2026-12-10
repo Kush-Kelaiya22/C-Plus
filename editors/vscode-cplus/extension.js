@@ -25,7 +25,20 @@ const HOVER_DOCS = {
   "requires": "**`requires`** — Constrains a `template<...>` struct or struct-bound function.",
   "consteval": "**`consteval`** — Immediate function; must evaluate at compile time.",
   "constinit": "**`constinit`** — Requires static/thread-local constant initialization.",
-  "constexpr": "**`constexpr`** — Compile-time constant expression or function."
+  "constexpr": "**`constexpr`** — Compile-time constant expression or function.",
+  "namespace": "**`namespace`** — Lexical scope container (`ns::sym`), without ADL or function overloading.",
+  "using": "**`using`** — Imports a symbol (`using ns::fn;`) or namespace (`using namespace ns;`) into the current lexical scope.",
+  "template": "**`template<...>`** — Generic struct or struct-bound function (`linkonce_odr` COMDAT). Standalone function templates are forbidden.",
+  "typename": "**`typename`** — Declares a type template parameter.",
+  "friend": "**`friend`** — Grants a free function or function template access to `private:` members and `@embed` `protected:` members.",
+  "public": "**`public:`** — Members are accessible from any scope.",
+  "protected": "**`protected:`** — Members are accessible to own `friend` functions and outer `@embed` `friend` functions.",
+  "private": "**`private:`** — Members are accessible only to `friend` functions declared inside this `struct`.",
+  "static_assert": "**`static_assert(expr, msg)`** — Compile-time assertion checked during compilation.",
+  "enum": "**`enum struct` / `enum class`** — Strongly-typed scoped enum with explicit underlying type and no implicit integer conversion.",
+  "struct": "**`struct`** — Data-only aggregate/composition type (supports `@embed`, `public:`/`protected:`/`private:`, `friend`; no member functions or vtables).",
+  "auto": "**`auto`** — Type deduction for variables, range-based `for` over stack arrays, and structured bindings (`auto [a, b] = ...`).",
+  "nullptr": "**`nullptr`** — Type-safe null pointer literal."
 };
 
 function indexSymbolsFromText(text, uri) {
@@ -242,7 +255,7 @@ function getStructFields(structName, structs, curFn, isOuterFriend = false, visi
     if (f.access === "public") return true;
     if (f.access === "protected") return isOwnFriend || (isBase && isOuterFriend);
     return isOwnFriend;
-  });
+  }).map((f) => ({ ...f, owner: structName, viaEmbed: isBase }));
   for (const base of info.embeds) {
     out.push(...getStructFields(base, structs, curFn, isOuterFriend || isOwnFriend, visited));
   }
@@ -424,6 +437,7 @@ function activate(context) {
               seen.add(mem.name);
               const item = new vscode.CompletionItem(mem.name, mem.kind);
               item.detail = mem.detail;
+              item.documentation = new vscode.MarkdownString("```cplus\n" + mem.detail + "\n```\n\nMember of `" + scopeMatch[1] + "`");
               item.insertText = mem.name;
               items.push(item);
             }
@@ -445,7 +459,9 @@ function activate(context) {
               if (!seen.has(f.name)) {
                 seen.add(f.name);
                 const item = new vscode.CompletionItem(f.name, vscode.CompletionItemKind.Field);
-                item.detail = f.type;
+                item.detail = `${f.type} (${f.access})`;
+                const origin = f.viaEmbed ? `promoted via \`@embed ${f.owner}\`` : `member of \`${f.owner}\``;
+                item.documentation = new vscode.MarkdownString(`\`\`\`cplus\n${f.type} ${f.name};\n\`\`\`\n\n\`${f.access}:\` ${origin}`);
                 item.insertText = f.name;
                 items.push(item);
               }
@@ -461,6 +477,7 @@ function activate(context) {
           const embedItem = new vscode.CompletionItem("@embed", vscode.CompletionItemKind.Keyword);
           embedItem.insertText = "@embed";
           embedItem.detail = "C+ @embed composition";
+          embedItem.documentation = new vscode.MarkdownString(HOVER_DOCS["@embed"]);
           items.push(embedItem);
           seen.add("@embed");
         }
@@ -468,6 +485,9 @@ function activate(context) {
         for (const kw of CPLUS_KEYWORDS) {
           if (!seen.has(kw)) {
             const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
+            if (HOVER_DOCS[kw]) {
+              item.documentation = new vscode.MarkdownString(HOVER_DOCS[kw]);
+            }
             item.insertText = kw;
             items.push(item);
             seen.add(kw);
