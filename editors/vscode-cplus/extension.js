@@ -41,8 +41,10 @@ function indexSymbolsFromText(text, uri) {
 
   let curScope = null;
   let curStruct = null;
+  let curAccess = "public";
   let pendingScope = null;
   let pendingStruct = null;
+  let pendingAccess = "public";
   let scopeDepth = 0;
 
   for (let i = 0; i < lines.length; i++) {
@@ -51,6 +53,7 @@ function indexSymbolsFromText(text, uri) {
 
     if (pendingStruct && line.includes("{")) {
       curStruct = pendingStruct;
+      curAccess = pendingAccess;
       pendingStruct = null;
       curScope = null;
       scopeDepth = 1;
@@ -95,16 +98,20 @@ function indexSymbolsFromText(text, uri) {
       continue;
     }
 
-    if ((m = line.match(/^\s*(?:template\s*<[^>]+>\s*)?(?:struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
-      const sName = m[1];
+    if ((m = line.match(/^\s*(?:template\s*<[^>]+>\s*)?(struct|class)\s+([A-Za-z_][A-Za-z0-9_]*)\b/))) {
+      const sKind = m[1];
+      const sName = m[2];
+      const defAccess = sKind === "class" ? "private" : "public";
       symbols.push({ name: sName, kind: vscode.SymbolKind.Struct, detail: line.trim(), uri, line: i, col: line.indexOf(sName) });
-      if (!structs.has(sName)) structs.set(sName, { fields: [], embeds: [] });
+      if (!structs.has(sName)) structs.set(sName, { fields: [], embeds: [], friends: new Set() });
       if (line.includes("{") && !line.includes("}")) {
         curStruct = sName;
+        curAccess = defAccess;
         curScope = null;
         scopeDepth = 1;
       } else if (!line.includes("{") && !line.includes(";")) {
         pendingStruct = sName;
+        pendingAccess = defAccess;
       }
       continue;
     }
@@ -119,16 +126,24 @@ function indexSymbolsFromText(text, uri) {
         scopeDepth = 0;
         continue;
       }
+      const am = line.match(/^\s*(public|protected|private)\s*:/);
+      if (am) {
+        curAccess = am[1];
+        continue;
+      }
       const em = line.match(/^\s*@embed\s+([A-Za-z_][A-Za-z0-9_]*)\s*;/);
       if (em) {
         structs.get(curStruct).embeds.push(em[1]);
         continue;
       }
-      if (!/^\s*(?:public|protected|private)\s*:/.test(line) && !/\bfriend\b/.test(line)) {
-        const fm = line.match(/^\s*([A-Za-z_][A-Za-z0-9_:<>*&\s]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*;/);
-        if (fm) {
-          structs.get(curStruct).fields.push({ name: fm[2], type: fm[1].trim() });
-        }
+      if (/\bfriend\b/.test(line)) {
+        const frm = line.match(/\bfriend\b[^(]*?\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^>]*>)?\s*\(/);
+        if (frm) structs.get(curStruct).friends.add(frm[1]);
+        continue;
+      }
+      const fm = line.match(/^\s*([A-Za-z_][A-Za-z0-9_:<>*&\s]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\])?\s*;/);
+      if (fm) {
+        structs.get(curStruct).fields.push({ name: fm[2], type: fm[1].trim(), access: curAccess });
       }
       continue;
     }
@@ -199,15 +214,32 @@ function collectProjectData(document) {
   return { symbols: allSymbols, scopes: allScopes, structs: allStructs };
 }
 
-function getStructFields(structName, structs, visited = new Set()) {
+function getStructFields(structName, structs, curFn, isOuterFriend = false, visited = new Set()) {
   if (!structName || visited.has(structName) || !structs.has(structName)) return [];
+  const isBase = visited.size > 0;
   visited.add(structName);
   const info = structs.get(structName);
-  const out = [...info.fields];
+  const isOwnFriend = Boolean(curFn && info.friends.has(curFn));
+  const out = info.fields.filter((f) => {
+    if (f.access === "public") return true;
+    if (f.access === "protected") return isOwnFriend || (isBase && isOuterFriend);
+    return isOwnFriend;
+  });
   for (const base of info.embeds) {
-    out.push(...getStructFields(base, structs, visited));
+    out.push(...getStructFields(base, structs, curFn, isOuterFriend || isOwnFriend, visited));
   }
   return out;
+}
+
+function findEnclosingFunction(document, position) {
+  for (let i = position.line; i >= 0; i--) {
+    const line = document.lineAt(i).text;
+    const m = line.match(/^\s*(?:constexpr\s+|consteval\s+|static\s+|inline\s+)*[A-Za-z_][A-Za-z0-9_:<>*&\s]+\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*(?:\{|$)/);
+    if (m && m[1] !== "if" && m[1] !== "for" && m[1] !== "while" && m[1] !== "switch") {
+      return m[1];
+    }
+  }
+  return null;
 }
 
 function findVarType(document, position, varName) {
@@ -378,13 +410,14 @@ function activate(context) {
             .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
         }
 
-        // Member access (. or ->): merge clang+ semantic completions + struct/@embed fields
+        // Member access (. or ->): merge clang+ semantic completions + visible struct/@embed fields
         const memMatch = linePrefix.match(/([A-Za-z_][A-Za-z0-9_]*)\s*(?:->|\.)\s*([A-Za-z0-9_]*)$/);
         if (memMatch) {
           const varType = findVarType(document, position, memMatch[1]);
           if (varType) {
             const { structs } = collectProjectData(document);
-            for (const f of getStructFields(varType, structs)) {
+            const curFn = findEnclosingFunction(document, position);
+            for (const f of getStructFields(varType, structs, curFn)) {
               if (!seen.has(f.name)) {
                 seen.add(f.name);
                 const item = new vscode.CompletionItem(f.name, vscode.CompletionItemKind.Field);
