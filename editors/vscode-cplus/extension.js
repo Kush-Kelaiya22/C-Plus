@@ -175,8 +175,8 @@ function getClangCompletions(document, position) {
     const args = [
       "-fsyntax-only",
       "-I", dir,
-      "-Xclang", `-code-completion-at=-:${position.line + 1}:${position.character + 1}`,
-      "-x", "c++", "-std=c++20", "-fcplus", "-D__CPLUS__=202612L", "-"
+      "-Xclang", `-code-completion-at=<stdin>:${position.line + 1}:${position.character + 1}`,
+      "-x", "c+", "-"
     ];
     const child = execFile(compiler, args, { maxBuffer: 4 * 1024 * 1024 }, (_err, stdout) => {
       resolve(stdout ? parseClangCompletions(stdout) : []);
@@ -197,7 +197,7 @@ function runDiagnostics(doc, collection) {
   }
   const compiler = cfg.get("compilerPath", "/home/kushk/Vol/MassData/Projects/C+/build/bin/clang+");
   const dir = path.dirname(doc.fileName);
-  const args = ["-fsyntax-only", "-I", dir, "-x", "c++", "-std=c++20", "-fcplus", "-D__CPLUS__=202612L", "-"];
+  const args = ["-fsyntax-only", "-I", dir, "-x", "c+", "-"];
   const child = execFile(compiler, args, (_err, _stdout, stderr) => {
     const diags = [];
     const text = stderr || "";
