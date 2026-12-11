@@ -334,6 +334,35 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
         items.sort(key=lambda x: x["label"])
         return {"isIncomplete": False, "items": items}
 
+    # 1d2. @ decorators (@embed, @noembed)
+    dec_match = re.search(r"(@[A-Za-z_]*)$", before_cursor)
+    if dec_match:
+        prefix = dec_match.group(1)
+        start_col = dec_match.start(1)
+        cplus_decorators = (
+            ("@embed", "Embed a base struct at offset 0 with enclosing access scope"),
+            ("@noembed", "Prevent a struct from being embedded by another struct"),
+        )
+        items = [
+            {
+                "label": dec,
+                "filterText": dec,
+                "kind": 14,
+                "detail": "C+ decorator",
+                "documentation": {"kind": "markdown", "value": desc},
+                "textEdit": {
+                    "range": {
+                        "start": {"line": line, "character": start_col},
+                        "end": {"line": line, "character": col},
+                    },
+                    "newText": dec,
+                },
+            }
+            for dec, desc in cplus_decorators
+            if dec.startswith(prefix)
+        ]
+        return {"isIncomplete": False, "items": items}
+
     # 1b. #include "..."
     inc_match = re.search(r'#\s*include\s*"([^"]*)$', before_cursor)
     if inc_match:
@@ -381,6 +410,35 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
             if d.startswith(prefix)
         ]
         items.sort(key=lambda x: x["label"])
+        return {"isIncomplete": False, "items": items}
+
+    # 1d2. @ decorators (@embed, @noembed)
+    dec_match = re.search(r"(@[A-Za-z_]*)$", before_cursor)
+    if dec_match:
+        prefix = dec_match.group(1)
+        start_col = dec_match.start(1)
+        cplus_decorators = (
+            ("@embed", "Embed a base struct at offset 0 with enclosing access scope"),
+            ("@noembed", "Prevent a struct from being embedded by another struct"),
+        )
+        items = [
+            {
+                "label": dec,
+                "filterText": dec,
+                "kind": 14,
+                "detail": "C+ decorator",
+                "documentation": {"kind": "markdown", "value": desc},
+                "textEdit": {
+                    "range": {
+                        "start": {"line": line, "character": start_col},
+                        "end": {"line": line, "character": col},
+                    },
+                    "newText": dec,
+                },
+            }
+            for dec, desc in cplus_decorators
+            if dec.startswith(prefix)
+        ]
         return {"isIncomplete": False, "items": items}
 
     indexer = getattr(server, "indexer", None)
