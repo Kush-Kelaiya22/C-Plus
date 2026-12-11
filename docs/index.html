@@ -26,7 +26,7 @@
           <p class="eyebrow">Clang/LLVM 23.1.7 &middot; x86_64 &middot; __CPLUS__ == 202612L</p>
           <h1>C, with deterministic composition and zero hidden runtime.</h1>
           <p class="lede">
-            C+ extends C with offset-0 <code>@embed</code> struct composition, a right-associative
+            C+ extends C with offset-0 <code>@embed</code> struct composition, <code>@noembed</code>,
             lexical namespaces, scoped enums,
             compile-time evaluation, and struct-bound templates&mdash;linking directly with C and
             C++ object files directly.
@@ -99,7 +99,7 @@ unsigned int verify_crc(Ipv4Packet *pkt) {
             <div class="panel-grid">
               <div>
                 <h3>Deterministic Composition</h3>
-                <p><code>@embed</code> places embedded base structs contiguously at offset 0 in top-to-bottom declaration order, promotes fields into the outer struct, and permits implicit <code>Outer* &rarr; Base*</code> upcasting at any depth.</p>
+                <p><code>@embed</code> places embedded base structs contiguously at offset 0 in top-to-bottom declaration order, promotes fields under the embedding section's access (<code>public:</code>, <code>protected:</code>, or <code>private:</code>), and permits implicit <code>Outer* &rarr; Base*</code> upcasting. Mark a struct <code>@noembed</code> to prevent embedding.</p>
                 <p>Only <code>friend</code> functions declared inside the struct may access <code>private:</code> members or <code>protected:</code> members of embedded bases.</p>
               </div>
 <pre><code>struct A { int a; };

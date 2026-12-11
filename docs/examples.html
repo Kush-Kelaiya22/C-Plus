@@ -33,7 +33,7 @@
         <div class="two-col">
           <div class="card">
             <h3>1. @embed Packet Header &amp; Upcasting</h3>
-            <p>Embedded bases sit at offset 0 in declaration order. Outer <code>friend</code> functions can read <code>protected:</code> fields of embedded bases.</p>
+            <p>Embedded bases sit at offset 0 in declaration order and inherit access from their <code>public:</code>/<code>protected:</code>/<code>private:</code> section. Use <code>@noembed</code> to prevent a struct from being embedded.</p>
 <pre><code>struct PacketHeader {
 protected:
   unsigned short magic;

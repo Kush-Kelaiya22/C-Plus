@@ -60,8 +60,8 @@
             </tr>
             <tr>
               <td>Structs &amp; Composition</td>
-              <td><code>@embed</code> <code>public</code> <code>protected</code> <code>private</code> <code>friend</code></td>
-              <td><code>@embed</code> places bases at offset 0; only <code>friend</code> accesses <code>private:</code></td>
+              <td><code>@embed</code> <code>@noembed</code> <code>public</code> <code>protected</code> <code>private</code> <code>friend</code></td>
+              <td><code>@embed</code> places bases at offset 0 with access promotion; <code>@noembed</code> seals a struct; only <code>friend</code> accesses <code>private:</code></td>
             </tr>
             <tr>
               <td>Compile-Time &amp; Bindings</td>
