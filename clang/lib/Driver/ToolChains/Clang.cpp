@@ -5198,11 +5198,6 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   if (Args.hasArg(options::OPT_fcplus) && !D.CCCIsCXX() && !D.CCCIsCPlus())
     D.Diag(diag::err_drv_unsupported_opt) << "-fcplus";
 
-  if ((Input.getType() == types::TY_CPlus ||
-       Input.getType() == types::TY_CPlusHeader) &&
-      !D.CCCIsCPlus() && !(D.CCCIsCXX() && Args.hasArg(options::OPT_fcplus)))
-    D.Diag(diag::err_drv_unknown_language) << types::getTypeName(Input.getType());
-
   InputInfoList ExtractAPIInputs;
   InputInfoList HostOffloadingInputs;
   const InputInfo *CudaDeviceInput = nullptr;
@@ -5240,7 +5235,9 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   //
   // FIXME: Implement custom jobs for internal actions.
   CmdArgs.push_back("-cc1");
-  bool IsCPlus = D.CCCIsCPlus() || Args.hasArg(options::OPT_fcplus);
+  bool IsCPlus = D.CCCIsCPlus() || Args.hasArg(options::OPT_fcplus) ||
+                 Input.getType() == types::TY_CPlus ||
+                 Input.getType() == types::TY_CPlusHeader;
   if (IsCPlus) {
     CmdArgs.push_back("-fcplus");
     CmdArgs.push_back("-D__CPLUS__=202612L");

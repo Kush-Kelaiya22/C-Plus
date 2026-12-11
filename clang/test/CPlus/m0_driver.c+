@@ -2,12 +2,11 @@
 // RUN: c+ -fsyntax-only %s
 // RUN: %clangxx -fcplus -x c++ -fsyntax-only %s
 // RUN: not %clang -fcplus -x c -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR %s
-// RUN: not %clang -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-EXT %s
-// RUN: not %clangxx -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-EXT %s
+// RUN: %clang -fsyntax-only %s
+// RUN: %clangxx -fsyntax-only %s
 // RUN: %clang -DPLAIN_C -x c -fsyntax-only %s
 
 // ERR: error: unsupported option '-fcplus'
-// ERR-EXT: error: language not recognized: 'c+'
 
 #ifdef PLAIN_C
 #  ifdef __CPLUS__
