@@ -32,7 +32,7 @@
       <div class="container">
         <div class="two-col">
           <div class="card">
-            <h3>1. @embed Packet Header &amp; Upcasting</h3>
+            <h3>1. @embed Access Scoping &amp; @noembed</h3>
             <p>Embedded bases sit at offset 0 in declaration order and inherit access from their <code>public:</code>/<code>protected:</code>/<code>private:</code> section. Use <code>@noembed</code> to prevent a struct from being embedded.</p>
 <pre><code>struct PacketHeader {
 protected:
@@ -43,8 +43,10 @@ public:
 
 struct Ipv4Packet {
   unsigned int payload_offset;
-  @embed PacketHeader;
+public:
+  @embed PacketHeader; // length stays public, magic stays protected
 private:
+  @embed PacketHeader inner; // all promoted fields become private
   unsigned int crc32;
   friend void set_header(Ipv4Packet *p, unsigned short m, unsigned int crc);
 };
@@ -59,7 +61,7 @@ void inspect_header(PacketHeader *h) {
 @noembed
 struct Sealed {
 public:
-  int id; // cannot be embedded into another struct
+  int id; // compile error if embedded into another struct
 };
 
 void use_packet(Ipv4Packet *pkt) {
@@ -127,7 +129,10 @@ public:
 };
 
 template&lt;typename T&gt;
-T get_sum(RingBuffer&lt;T&gt; *rb) { return rb-&gt;sum + rb-&gt;head; }</code></pre>
+T get_sum(RingBuffer&lt;T&gt; *rb) { return rb-&gt;sum + rb-&gt;head; }
+
+template&lt;&gt;
+struct RingBuffer&lt;unsigned char&gt; { unsigned char head; };</code></pre>
           </div>
 
           <div class="card">
@@ -145,6 +150,27 @@ int c_add(int a, int b);
 int cplus_mul(int a, int b);
 int main() { return c_add(3, 4) + cplus_mul(2, 5) == 17 ? 0 : 1; }</code></pre>
           </div>
+
+          <div class="card">
+            <h3>6. Bare-Metal Embedded &amp; Zero-Stdlib RTOS</h3>
+            <p>Compile freestanding firmware with <code>-nostdlib -nostdinc -ffreestanding</code> and custom linker scripts for ARM, RISC-V, AVR, or Xtensa.</p>
+<pre><code>// rtos.c+
+enum struct TaskState : unsigned char { Ready = 0, Running = 1 };
+
+struct TaskHeader {
+  unsigned int id;
+  TaskState state;
+};
+
+struct KernelTask {
+  @embed TaskHeader;
+  unsigned int stack_top;
+};
+
+// STM32H562: clang+ --target=thumbv8m.main-none-eabi -mcpu=cortex-m33 -nostdlib -nostdinc -ffreestanding -T stm32.ld rtos.c+ -o rtos.elf
+// Arduino Zero: clang+ --target=thumbv6m-none-eabi -mcpu=cortex-m0plus -nostdlib -nostdinc -ffreestanding -T samd21.ld rtos.c+ -o rtos.elf
+// ESP32-C6: clang+ --target=riscv32-unknown-elf -march=rv32imac -nostdlib -nostdinc -ffreestanding -T esp32c6.ld rtos.c+ -o rtos.elf</code></pre>
+          </div>
         </div>
       </div>
     </section>
@@ -153,7 +179,7 @@ int main() { return c_add(3, 4) + cplus_mul(2, 5) == 17 ? 0 : 1; }</code></pre>
   <footer class="site-footer">
     <div class="container footer-inner">
       <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
-      <span>x86_64</span>
+      <span>x86_64 &middot; ARM &middot; RISC-V &middot; AVR &middot; Xtensa</span>
     </div>
   </footer>
 </body>

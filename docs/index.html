@@ -23,16 +23,16 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Clang/LLVM 23.1.7 &middot; x86_64 &middot; __CPLUS__ == 202612L</p>
+          <p class="eyebrow">Clang/LLVM 23.1.7 &middot; x86_64 &middot; ARM &middot; RISC-V &middot; AVR &middot; Xtensa &middot; __CPLUS__ == 202612L</p>
           <h1>C, with deterministic composition and zero hidden runtime.</h1>
           <p class="lede">
-            C+ extends C with offset-0 <code>@embed</code> struct composition, <code>@noembed</code>,
-            lexical namespaces, scoped enums,
-            compile-time evaluation, and struct-bound templates&mdash;linking directly with C and
-            C++ object files directly.
+            C+ (<code>.c+</code>, <code>.cp</code>, <code>.h+</code>, <code>.hp</code>) extends C with offset-0
+            access-scoped <code>@embed</code> struct composition, <code>@noembed</code>, lexical namespaces,
+            scoped enums, compile-time evaluation, and struct-bound templates, linking directly with ASM, C,
+            and C++ object files.
           </p>
           <div class="hero-actions">
-            <a href="install.html" class="btn btn-primary">Install v0.1.0</a>
+            <a href="install.html" class="btn btn-primary">Install v1.0.0</a>
             <a href="reference.html" class="btn btn-secondary">Language Reference</a>
           </div>
         </div>
@@ -106,12 +106,17 @@ unsigned int verify_crc(Ipv4Packet *pkt) {
 struct B { int b; };
 struct C {
   int c;
+public:
   @embed A;
+protected:
   @embed B;
 };
 // __builtin_offsetof(C, a) == 0
 // __builtin_offsetof(C, b) == 4
-// __builtin_offsetof(C, c) == 8</code></pre>
+// __builtin_offsetof(C, c) == 8
+
+@noembed
+struct Sealed { int id; }; // compile error if embedded</code></pre>
             </div>
           </div>
 
@@ -202,6 +207,87 @@ T unbox(Box&lt;T&gt; *b) { return b-&gt;val; }</code></pre>
 
     <section class="section">
       <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Embedded &amp; Bare-Metal</p>
+          <h2>Built for desktop and microcontroller targets.</h2>
+          <p class="section-sub">Compile freestanding firmware with <code>-nostdlib -nostdinc -ffreestanding</code>, custom linker scripts (<code>-T</code>), and 4-language ASM + C + C+ + C++ linking.</p>
+        </div>
+        <div class="three-col">
+          <div class="card">
+            <h3>ARM &amp; RISC-V</h3>
+            <p>Targets STM32 (Cortex-M4/M33), Arduino Zero (Cortex-M0+), RPi Pico, and ESP32-C3/C6 (<code>riscv32</code>).</p>
+          </div>
+          <div class="card">
+            <h3>AVR &amp; Xtensa</h3>
+            <p>Supports Arduino Uno/Mega (<code>avr</code>) and ESP32 / S2 / S3 (<code>xtensa</code>) with ELF and binary output.</p>
+          </div>
+          <div class="card">
+            <h3>x86_64 Linux</h3>
+            <p>Native host compilation with <code>clang+</code>, <code>c+</code>, or <code>clang++ -fcplus</code> via <code>ld.lld</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">Positioning</p>
+          <h2>C vs. C+ vs. C++</h2>
+        </div>
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>C</th>
+              <th>C+</th>
+              <th>C++</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Struct Composition</strong></td>
+              <td>Manual nesting</td>
+              <td>Offset-0 <code>@embed</code> + <code>@noembed</code> + <code>friend</code></td>
+              <td>Inheritance + <code>final</code></td>
+            </tr>
+            <tr>
+              <td><strong>Runtime Overhead</strong></td>
+              <td>None</td>
+              <td>None (no vtable, RTTI, exceptions)</td>
+              <td>Optional vtable, RTTI, exceptions</td>
+            </tr>
+            <tr>
+              <td><strong>Templates &amp; Concepts</strong></td>
+              <td><code>_Generic</code> macros</td>
+              <td>Struct-bound <code>template</code> + <code>concept</code></td>
+              <td>Unrestricted templates + ADL</td>
+            </tr>
+            <tr>
+              <td><strong>Namespaces &amp; Overloading</strong></td>
+              <td>Flat global scope</td>
+              <td><code>namespace</code> / <code>using</code> (no overloading)</td>
+              <td><code>namespace</code> + overloading + ADL</td>
+            </tr>
+            <tr>
+              <td><strong>Compile-Time</strong></td>
+              <td><code>constexpr</code> (C23)</td>
+              <td><code>constexpr</code>, <code>consteval</code>, <code>constinit</code></td>
+              <td><code>constexpr</code>, <code>consteval</code>, <code>constinit</code></td>
+            </tr>
+            <tr>
+              <td><strong>C ABI Interop</strong></td>
+              <td>Native</td>
+              <td>Unmangled globals, Itanium <code>namespace</code>/<code>template</code></td>
+              <td>Itanium mangling</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
         <div class="three-col">
           <div class="card">
             <h3>Language Reference</h3>
@@ -210,12 +296,12 @@ T unbox(Box&lt;T&gt; *b) { return b-&gt;val; }</code></pre>
           </div>
           <div class="card">
             <h3>Code Examples</h3>
-            <p>Runnable C+ examples covering packet headers, namespaces, ring buffers, structured bindings, and C/C++ interop.</p>
+            <p>Runnable C+ examples covering packet headers, namespaces, ring buffers, structured bindings, bare-metal RTOS, and C/C++ interop.</p>
             <a href="examples.html" class="btn btn-secondary">Browse Examples</a>
           </div>
           <div class="card">
             <h3>Install &amp; Editors</h3>
-            <p>Prebuilt <code>x86_64</code> Linux binaries, source build instructions, and VS Code / Vim / Neovim setup.</p>
+            <p>Prebuilt <code>x86_64</code> and embedded toolchains, <code>cplus-lsp</code>, VS Code extension with C+/H+ icons, and Vim/Neovim plugins.</p>
             <a href="install.html" class="btn btn-secondary">Get Started</a>
           </div>
         </div>
@@ -226,7 +312,7 @@ T unbox(Box&lt;T&gt; *b) { return b-&gt;val; }</code></pre>
   <footer class="site-footer">
     <div class="container footer-inner">
       <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
-      <span>x86_64</span>
+      <span>x86_64 &middot; ARM &middot; RISC-V &middot; AVR &middot; Xtensa</span>
     </div>
   </footer>
 
