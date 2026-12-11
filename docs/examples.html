@@ -62,7 +62,7 @@ void use_packet(Ipv4Packet *pkt) {
           </div>
 
           <div class="card">
-            <h3>3. Namespaces, Scoped Enums &amp; Defaults</h3>
+            <h3>2. Namespaces, Scoped Enums &amp; Defaults</h3>
             <p>Lexical scope resolution without ADL or function overloading, plus positional default arguments.</p>
 <pre><code>namespace net_v4 {
   int mtu() { return 1500; }
@@ -85,7 +85,7 @@ int total_mtu() {
           </div>
 
           <div class="card">
-            <h3>4. Comptime, Stack-Array for &amp; Bindings</h3>
+            <h3>3. Comptime, Stack-Array for &amp; Bindings</h3>
             <p><code>consteval</code>/<code>constexpr</code>/<code>constinit</code>, compile-time-sized array iteration, and structured bindings.</p>
 <pre><code>consteval int page_bytes(int pages) { return pages * 4096; }
 constexpr int kStackSize = page_bytes(4);
@@ -106,7 +106,7 @@ int sum_samples() {
           </div>
 
           <div class="card">
-            <h3>5. Struct-Bound Templates &amp; Concepts</h3>
+            <h3>4. Struct-Bound Templates &amp; Concepts</h3>
             <p>Templated structs with <code>requires</code>, explicit/partial specializations, and struct-bound function templates.</p>
 <pre><code>template&lt;typename T&gt;
 concept Numeric = __is_arithmetic(T);
@@ -125,7 +125,7 @@ T get_sum(RingBuffer&lt;T&gt; *rb) { return rb-&gt;sum + rb-&gt;head; }</code></
           </div>
 
           <div class="card">
-            <h3>6. C / C+ / C++ Interop</h3>
+            <h3>5. C / C+ / C++ Interop</h3>
             <p>Global unnamespaced C+ functions link directly with plain C and C++ object files via <code>ld.lld</code>.</p>
 <pre><code>// math.c (compiled with clang)
 int c_add(int a, int b) { return a + b; }

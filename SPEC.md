@@ -37,16 +37,9 @@ C+ is a systems programming language built as a strict, minimal extension over C
 
 ## 4. Lexical & Operator Extensions
 
-C+ adds two new tokens:
+C+ adds one new token:
 
-1. **`` ` `` (`tok::backtick`) & `` `= `` (`tok::backtickequal`) — Power Operator:**
-   - Right-associative infix binary operator (`2 ` 3 ` 2 == 512`).
-   - Precedence higher than `*`, `/`, `%` (`3 * 2 ` 4 == 48`).
-   - Supports integer and floating-point operands (in `constexpr`/`static_assert` and runtime `x86_64` codegen).
-   - Signed negative integer exponents are evaluated in `double` and truncated toward zero into the operand's integer type (`2 ` -1 == 0`, `-1 ` -3 == -1`).
-   - Compound assignment: `x `= y`.
-
-2. **`@` (`tok::at`) — Decorator Token:**
+1. **`@` (`tok::at`) — Decorator Token:**
    - Used for `@embed` and reserved for future `@` decorators.
 
 ---

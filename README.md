@@ -1,6 +1,6 @@
 # C+ Programming Language & Compiler (`clang+` / `c+`)
 
-C+ (`__CPLUS__ == 202612L`) is a systems programming language built on Clang/LLVM 23.1.7 targeting `x86_64`, featuring `@embed` offset-0 struct composition, `` ` `` / `` `= `` power operators, `namespace`/`using`, `enum struct`/`enum class`, `constexpr`/`constinit`/`consteval`, stack-array range-based `for`, structured bindings, `concept`/`requires`/templates, and seamless C/C++ ABI interoperability without `extern "C"`.
+C+ (`__CPLUS__ == 202612L`) is a systems programming language built on Clang/LLVM 23.1.7 targeting `x86_64`, featuring `@embed` offset-0 struct composition, `namespace`/`using`, `enum struct`/`enum class`, `constexpr`/`constinit`/`consteval`, stack-array range-based `for`, structured bindings, `concept`/`requires`/templates, and seamless C/C++ ABI interoperability.
 
 See [SPEC.md](SPEC.md) for the full language specification.
 
