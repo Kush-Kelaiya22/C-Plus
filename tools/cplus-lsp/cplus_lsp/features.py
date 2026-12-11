@@ -318,6 +318,7 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
         if not m:
             return {"isIncomplete": False, "items": []}
         prefix = m.group(1)
+        start_col = m.start(1)
         items = []
         for tag, desc in DOXYGEN_TAGS:
             if tag.startswith(prefix):
@@ -327,60 +328,37 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
                         "kind": 14,
                         "detail": "Doxygen tag",
                         "documentation": {"kind": "markdown", "value": desc},
-                        "insertText": tag,
-                        "insertTextFormat": 1,
+                        "textEdit": {
+                            "range": {
+                                "start": {"line": line, "character": start_col},
+                                "end": {"line": line, "character": col},
+                            },
+                            "newText": tag,
+                        },
                     }
                 )
         items.sort(key=lambda x: x["label"])
-        return {"isIncomplete": False, "items": items}
-
-    # 1d2. @ decorators (@embed, @noembed)
-    dec_match = re.search(r"(@[A-Za-z_]*)$", before_cursor)
-    if dec_match:
-        prefix = dec_match.group(1)
-        start_col = dec_match.start(1)
-        cplus_decorators = (
-            ("@embed", "Embed a base struct at offset 0 with enclosing access scope"),
-            ("@noembed", "Prevent a struct from being embedded by another struct"),
-        )
-        items = [
-            {
-                "label": dec,
-                "filterText": dec,
-                "kind": 14,
-                "detail": "C+ decorator",
-                "documentation": {"kind": "markdown", "value": desc},
-                "textEdit": {
-                    "range": {
-                        "start": {"line": line, "character": start_col},
-                        "end": {"line": line, "character": col},
-                    },
-                    "newText": dec,
-                },
-            }
-            for dec, desc in cplus_decorators
-            if dec.startswith(prefix)
-        ]
         return {"isIncomplete": False, "items": items}
 
     # 1b. #include "..."
     inc_match = re.search(r'#\s*include\s*"([^"]*)$', before_cursor)
     if inc_match:
         prefix = inc_match.group(1)
-        items = _complete_include_files(server, uri, prefix)
+        items = _complete_include_files(server, uri, prefix, line, inc_match.start(1), col)
         return {"isIncomplete": False, "items": items}
 
     # 1c. #include <...>
     sys_inc_match = re.search(r'#\s*include\s*<([^>]*)$', before_cursor)
     if sys_inc_match:
         prefix = sys_inc_match.group(1)
-        items = _complete_system_include_files(server, uri, prefix)
+        items = _complete_system_include_files(server, uri, prefix, line, sys_inc_match.start(1), col)
         return {"isIncomplete": False, "items": items}
 
     # 1d. Preprocessor directives (#inc, #def, ...)
-    pp_match = re.match(r'^\s*#\s*([a-zA-Z_]*)$', before_cursor)
+    pp_match = re.match(r'^\s*(#\s*([a-zA-Z_]*))$', before_cursor)
     if pp_match:
-        prefix = pp_match.group(1)
+        start_col = pp_match.start(1)
+        prefix = pp_match.group(2)
         directives = [
             ("include", "Include a header file"),
             ("define", "Define a macro"),
@@ -403,8 +381,13 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
                 "kind": 9,
                 "detail": f"#{d} (preprocessor)",
                 "documentation": {"kind": "markdown", "value": desc},
-                "insertText": d,
-                "insertTextFormat": 1,
+                "textEdit": {
+                    "range": {
+                        "start": {"line": line, "character": start_col},
+                        "end": {"line": line, "character": col},
+                    },
+                    "newText": f"#{d}",
+                },
             }
             for d, desc in directives
             if d.startswith(prefix)
@@ -454,11 +437,17 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
             return
         if label.startswith("__") and not prefix.startswith("_"):
             return
+        start_col = max(0, col - len(prefix))
         item: dict[str, Any] = {
             "label": label,
             "kind": _completion_kind(kind),
-            "insertText": label,
-            "insertTextFormat": 1,
+            "textEdit": {
+                "range": {
+                    "start": {"line": line, "character": start_col},
+                    "end": {"line": line, "character": col},
+                },
+                "newText": label,
+            },
         }
         if detail:
             item["detail"] = detail
@@ -624,7 +613,9 @@ def _merge_clang_completions(
             )
 
 
-def _complete_include_files(server: Any, uri: str, prefix: str) -> list[dict[str, Any]]:
+def _complete_include_files(
+    server: Any, uri: str, prefix: str, line: int = 0, start_col: int = 0, col: int = 0
+) -> list[dict[str, Any]]:
     roots: list[Path] = []
     cur_dir = Path(_uri_to_path(uri)).parent
     if cur_dir.is_dir():
@@ -646,15 +637,22 @@ def _complete_include_files(server: Any, uri: str, prefix: str) -> list[dict[str
                             "label": rel,
                             "kind": 17,
                             "detail": str(root),
-                            "insertText": rel,
-                            "insertTextFormat": 1,
+                            "textEdit": {
+                                "range": {
+                                    "start": {"line": line, "character": start_col},
+                                    "end": {"line": line, "character": col},
+                                },
+                                "newText": rel,
+                            },
                         }
                     )
     items.sort(key=lambda x: x["label"])
     return items[:200]
 
 
-def _complete_system_include_files(server: Any, uri: str, prefix: str) -> list[dict[str, Any]]:
+def _complete_system_include_files(
+    server: Any, uri: str, prefix: str, line: int = 0, start_col: int = 0, col: int = 0
+) -> list[dict[str, Any]]:
     compiler_path = getattr(server, "compiler_path", "")
     sys_dirs = clang_bridge.get_system_include_dirs(compiler_path)
     roots: list[Path] = []
@@ -697,8 +695,13 @@ def _complete_system_include_files(server: Any, uri: str, prefix: str) -> list[d
                                 "label": rel,
                                 "kind": 19,
                                 "detail": str(root),
-                                "insertText": rel,
-                                "insertTextFormat": 1,
+                                "textEdit": {
+                                    "range": {
+                                        "start": {"line": line, "character": start_col},
+                                        "end": {"line": line, "character": col},
+                                    },
+                                    "newText": rel,
+                                },
                             }
                         )
                 elif p.is_file() and p.suffix in (".h", ".h+", ".hp", ".hpp", ""):
@@ -710,8 +713,13 @@ def _complete_system_include_files(server: Any, uri: str, prefix: str) -> list[d
                                 "label": rel,
                                 "kind": 17,
                                 "detail": str(root),
-                                "insertText": rel,
-                                "insertTextFormat": 1,
+                                "textEdit": {
+                                    "range": {
+                                        "start": {"line": line, "character": start_col},
+                                        "end": {"line": line, "character": col},
+                                    },
+                                    "newText": rel,
+                                },
                             }
                         )
         except OSError:
