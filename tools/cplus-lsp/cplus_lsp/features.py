@@ -524,36 +524,72 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
     _merge_clang_completions(server, uri, text, line, col, prefix, _add_item)
 
     if indexer is not None:
+        cur_path = os.path.realpath(_uri_to_path(uri))
+        allowed_paths: set[str] = {cur_path}
+        files_map = getattr(indexer, "files", {}) or {}
+        queue = [cur_path]
+        while queue:
+            p = queue.pop()
+            fidx = files_map.get(p)
+            if not fidx:
+                continue
+            p_dir = os.path.dirname(p)
+            for inc in getattr(fidx, "includes", []) or []:
+                cand = os.path.realpath(inc if os.path.isabs(inc) else os.path.join(p_dir, inc))
+                if cand not in allowed_paths:
+                    allowed_paths.add(cand)
+                    queue.append(cand)
+
+        def _in_scope(sym_list: list[Any]) -> Any:
+            for s in sym_list:
+                sp = getattr(getattr(s, "loc", None), "path", "")
+                if sp and os.path.realpath(sp) in allowed_paths:
+                    return s
+            return None
+
         for fname, flist in getattr(indexer, "funcs", {}).items():
             if fname.startswith(prefix) and flist:
-                fn = flist[0]
+                fn = _in_scope(flist)
+                if not fn:
+                    continue
                 p_str = ", ".join(f"{pt} {pn}".strip() for pt, pn, _ in fn.params)
                 sig = f"{fn.return_type} {fn.name}({p_str})".strip()
                 doc_txt = fn.doc or f"Defined in `{os.path.basename(fn.loc.path)}`"
                 _add_item(fname, "function", sig, doc_txt)
         for sname, slist in getattr(indexer, "structs", {}).items():
             if sname.startswith(prefix) and slist:
-                st = slist[0]
+                st = _in_scope(slist)
+                if not st:
+                    continue
                 doc_txt = st.doc or f"Defined in `{os.path.basename(st.loc.path)}`"
                 _add_item(sname, "struct", f"struct {sname}", doc_txt)
         for ename, elist in getattr(indexer, "enums", {}).items():
             if ename.startswith(prefix) and elist:
-                en = elist[0]
+                en = _in_scope(elist)
+                if not en:
+                    continue
                 _add_item(ename, "enum", f"enum struct {ename}", en.doc or "")
                 for m_name, _, _ in en.enumerators:
                     if m_name.startswith(prefix):
                         _add_item(m_name, "enumMember", f"{ename}::{m_name}", "")
         for vname, vlist in getattr(indexer, "vars", {}).items():
             if vname.startswith(prefix) and vlist:
-                v = vlist[0]
+                v = _in_scope(vlist)
+                if not v:
+                    continue
                 _add_item(vname, "variable", v.type_str, v.doc or "")
         for mname, mlist in getattr(indexer, "macros", {}).items():
             if mname.startswith(prefix) and mlist:
-                m = mlist[0]
+                m = _in_scope(mlist)
+                if not m:
+                    continue
                 _add_item(mname, "macro", f"#define {mname} {m.value}".strip(), m.doc or "")
         for cname, clist in getattr(indexer, "concepts", {}).items():
             if cname.startswith(prefix) and clist:
-                _add_item(cname, "typeParameter", f"concept {cname}", clist[0].doc or "")
+                c = _in_scope(clist)
+                if not c:
+                    continue
+                _add_item(cname, "typeParameter", f"concept {cname}", c.doc or "")
 
     for kw in CPLUS_KEYWORDS:
         if kw.startswith(prefix):
@@ -566,14 +602,6 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
     for bt in builtin_types:
         if bt.startswith(prefix):
             _add_item(bt, "keyword", "C+ built-in type")
-
-    builtin_aliases = (
-        "int8_t", "int16_t", "int32_t", "int64_t", "ptrdiff_t", "size_t",
-        "ssize_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
-    )
-    for ba in builtin_aliases:
-        if ba.startswith(prefix):
-            _add_item(ba, "struct", f"typedef {ba}")
 
     # Sort by usage frequency in current file (most used first), then alphabetically
     from collections import Counter
