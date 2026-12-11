@@ -251,8 +251,20 @@ def _make_location(uri: str, line: int, col: int, length: int = 1) -> dict[str, 
 
 def _sym_attr(sym: Any, name: str, default: Any = None) -> Any:
     if isinstance(sym, dict):
-        return sym.get(name, default)
-    return getattr(sym, name, default)
+        if name in sym:
+            return sym[name]
+        loc = sym.get("loc")
+    else:
+        if hasattr(sym, name):
+            return getattr(sym, name)
+        loc = getattr(sym, "loc", None)
+    if loc is not None:
+        if name == "uri":
+            p = loc.get("path", "") if isinstance(loc, dict) else getattr(loc, "path", "")
+            return _path_to_uri(p) if p else default
+        if name in ("line", "col", "end_line", "end_col"):
+            return loc.get(name, default) if isinstance(loc, dict) else getattr(loc, name, default)
+    return default
 
 
 def _lsp_symbol_kind(kind_str: str) -> int:
