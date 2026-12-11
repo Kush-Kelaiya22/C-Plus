@@ -2122,6 +2122,12 @@ void Parser::SkipMalformedDecl() {
       break;
 
     case tok::at:
+      if (getLangOpts().CPlus && NextToken().is(tok::identifier) &&
+          NextToken().getIdentifierInfo()->getName() == "noembed") {
+        PendingCPlusNoEmbedLoc = ConsumeToken(); // '@'
+        ConsumeToken();                          // 'noembed'
+        continue;
+      }
       // @end is very much like } in Objective-C contexts.
       if (NextToken().isObjCAtKeyword(tok::objc_end) &&
           ParsingInObjCContainer)

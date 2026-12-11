@@ -10,7 +10,7 @@
   "patterns": [
     {
       "name": "storage.modifier.decorator.cplus",
-      "match": "@embed\\b|@[A-Za-z_][A-Za-z0-9_]*"
+      "match": "@embed\\b|@noembed\\b|@[A-Za-z_][A-Za-z0-9_]*"
     },
     {
       "name": "constant.language.cplus",

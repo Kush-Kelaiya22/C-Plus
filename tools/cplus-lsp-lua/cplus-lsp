@@ -1,0 +1,8 @@
+#!/usr/bin/env luajit
+
+local src = debug.getinfo(1, "S").source
+local dir = src:match("@(.*/)") or "./"
+package.path = dir .. "?.lua;" .. package.path
+
+local protocol = require("protocol")
+protocol.run_server()

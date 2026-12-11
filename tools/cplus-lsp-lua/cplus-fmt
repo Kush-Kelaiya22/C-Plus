@@ -1,0 +1,36 @@
+#!/usr/bin/env luajit
+local dir = debug.getinfo(1, "S").source:match("@(.*/)")
+if dir then
+  package.path = dir .. "?.lua;" .. package.path
+end
+
+local formatter = require("formatter")
+
+local in_place = false
+local files = {}
+for _, a in ipairs(arg or {}) do
+  if a == "-i" then
+    in_place = true
+  else
+    files[#files + 1] = a
+  end
+end
+
+if #files == 0 then
+  local text = io.stdin:read("*a") or ""
+  io.stdout:write(formatter.format(text))
+else
+  for _, path in ipairs(files) do
+    local f = assert(io.open(path, "r"))
+    local text = f:read("*a") or ""
+    f:close()
+    local out = formatter.format(text)
+    if in_place then
+      local fw = assert(io.open(path, "w"))
+      fw:write(out)
+      fw:close()
+    else
+      io.stdout:write(out)
+    end
+  end
+end

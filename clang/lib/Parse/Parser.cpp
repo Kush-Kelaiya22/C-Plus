@@ -856,6 +856,12 @@ Parser::ParseExternalDeclaration(ParsedAttributes &Attrs,
     break;
   }
   case tok::at:
+    if (getLangOpts().CPlus && NextToken().is(tok::identifier) &&
+        NextToken().getIdentifierInfo()->getName() == "noembed") {
+      PendingCPlusNoEmbedLoc = ConsumeToken(); // '@'
+      ConsumeToken();                          // 'noembed'
+      return ParseExternalDeclaration(Attrs, DeclSpecAttrs, DS);
+    }
     return ParseObjCAtDirectives(Attrs, DeclSpecAttrs);
   case tok::minus:
   case tok::plus:

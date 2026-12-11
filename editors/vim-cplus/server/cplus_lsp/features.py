@@ -32,6 +32,7 @@ _TOKEN_TYPE_INDEX = {t: i for i, t in enumerate(SEMANTIC_TOKEN_TYPES)}
 
 CPLUS_KEYWORDS = [
     "@embed",
+    "@noembed",
     "alignof",
     "auto",
     "break",

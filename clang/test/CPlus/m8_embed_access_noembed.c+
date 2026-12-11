@@ -1,0 +1,63 @@
+// RUN: clang+ -fsyntax-only %s
+// RUN: not clang+ -DBAD_ACCESS -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-ACC %s
+// RUN: not clang+ -DBAD_NOEMBED -fsyntax-only %s 2>&1 | FileCheck --check-prefix=ERR-NOEMB %s
+
+struct Base {
+public:
+  int pub;
+protected:
+  int prot;
+};
+
+struct PubDerived {
+public:
+  @embed Base;
+};
+
+struct ProtDerived {
+protected:
+  @embed Base;
+  friend int read_prot(ProtDerived *p);
+};
+
+struct PrivDerived {
+private:
+  @embed Base;
+  friend int read_priv(PrivDerived *p);
+};
+
+struct GrandChildOfPriv {
+public:
+  @embed PrivDerived;
+  friend int read_gc(GrandChildOfPriv *g);
+};
+
+int read_prot(ProtDerived *p) { return p->pub + p->prot; }
+int read_priv(PrivDerived *p) { return p->pub + p->prot; }
+
+int ok_public(PubDerived *p) { return p->pub; }
+
+@noembed
+struct Sealed {
+public:
+  int x;
+};
+
+#ifdef BAD_ACCESS
+int bad_prot(ProtDerived *p) {
+  return p->pub; // ERR-ACC: error:
+}
+int bad_priv(PrivDerived *p) {
+  return p->pub; // ERR-ACC: error:
+}
+int read_gc(GrandChildOfPriv *g) {
+  return g->pub; // ERR-ACC: error:
+}
+#endif
+
+#ifdef BAD_NOEMBED
+struct TryEmbedSealed {
+public:
+  @embed Sealed; // ERR-NOEMB: error:
+};
+#endif

@@ -254,6 +254,7 @@ struct LateParsedTypeAttribute : public LateParsedAttribute {
 ///
 /// \nosubgrouping
 class Parser : public CodeCompletionHandler {
+  SourceLocation PendingCPlusNoEmbedLoc;
   // Table of Contents
   // -----------------
   // 1. Parsing (Parser.cpp)

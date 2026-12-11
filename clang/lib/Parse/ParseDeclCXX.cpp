@@ -2169,6 +2169,13 @@ void Parser::ParseClassSpecifier(tok::TokenKind TagTokKind,
 
   // If there is a body, parse it and inform the actions module.
   if (TUK == TagUseKind::Definition) {
+    if (getLangOpts().CPlus && PendingCPlusNoEmbedLoc.isValid() &&
+        !TagOrTempResult.isInvalid()) {
+      if (auto *RD = dyn_cast_or_null<CXXRecordDecl>(TagOrTempResult.get()))
+        RD->addAttr(FinalAttr::CreateImplicit(
+            Actions.Context, PendingCPlusNoEmbedLoc, FinalAttr::Keyword_final));
+      PendingCPlusNoEmbedLoc = SourceLocation();
+    }
     assert(Tok.is(tok::l_brace) ||
            (getLangOpts().CPlusPlus && Tok.is(tok::colon)) ||
            isClassCompatibleKeyword());
@@ -3703,7 +3710,7 @@ void Parser::ParseCXXMemberSpecification(SourceLocation RecordLoc,
           if (!BaseTy.isInvalid() && BaseTy.get()) {
             BaseResult Base = Actions.ActOnBaseSpecifier(
                 TagDecl, SourceRange(AtLoc, Tok.getLocation()),
-                ParsedAttributesView(), /*Virtual=*/false, AS_public,
+                ParsedAttributesView(), /*Virtual=*/false, CurAS,
                 BaseTy.get(), AtLoc, SourceLocation());
             if (!Base.isInvalid() && Base.get())
               EmbedBases.push_back(Base.get());
