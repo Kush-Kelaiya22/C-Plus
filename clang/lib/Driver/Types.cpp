@@ -342,6 +342,7 @@ types::ID types::lookupTypeForExtension(llvm::StringRef Ext) {
       .Case("f", TY_PP_Fortran)
       .Case("h", TY_CHeader)
       .Case("h+", TY_CPlusHeader)
+      .Case("hp", TY_CPlusHeader)
       .Case("H", TY_CXXHeader)
       .Case("i", TY_PP_C)
       .Case("m", TY_ObjC)

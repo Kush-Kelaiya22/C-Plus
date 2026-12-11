@@ -2800,38 +2800,6 @@ static bool handleIntIntBinOp(EvalInfo &Info, const BinaryOperator *E,
   default:
     Info.FFDiag(E);
     return false;
-  case BO_Power: {
-    if (LHS.isSigned() && RHS.isNegative()) {
-      // Negative exponent: evaluate in double, then truncate toward zero
-      // into the operand type.
-      APFloat FB(APFloat::IEEEdouble()), FE(APFloat::IEEEdouble());
-      FB.convertFromAPInt(LHS, /*IsSigned=*/true, APFloat::rmNearestTiesToEven);
-      FE.convertFromAPInt(RHS, /*IsSigned=*/true, APFloat::rmNearestTiesToEven);
-      APFloat FR(std::pow(FB.convertToDouble(), FE.convertToDouble()));
-      APSInt Trunc(LHS.getBitWidth(), /*isUnsigned=*/false);
-      bool IsExact;
-      if (FR.convertToInteger(Trunc, APFloat::rmTowardZero, &IsExact) &
-          APFloat::opInvalidOp) {
-        Info.FFDiag(E);
-        return false;
-      }
-      Result = Trunc;
-      return true;
-    }
-    APSInt Base = LHS;
-    APSInt Exp = RHS;
-    APSInt Res(LHS.getBitWidth(), !LHS.isSigned());
-    Res = 1;
-    while (!Exp.isZero()) {
-      if (Exp[0])
-        Res *= Base;
-      Exp = Exp.lshr(1);
-      if (!Exp.isZero())
-        Base *= Base;
-    }
-    Result = Res;
-    return true;
-  }
   case BO_Mul:
     return CheckedIntArithmetic(Info, E, LHS, RHS, LHS.getBitWidth() * 2,
                                 std::multiplies<APSInt>(), Result);
@@ -2952,14 +2920,6 @@ static bool handleFloatFloatBinOp(EvalInfo &Info, const BinaryOperator *E,
   default:
     Info.FFDiag(E);
     return false;
-  case BO_Power: {
-    double Val = std::pow(LHS.convertToDouble(), RHS.convertToDouble());
-    APFloat Tmp(Val);
-    bool LosesInfo = false;
-    St = Tmp.convert(LHS.getSemantics(), RM, &LosesInfo);
-    LHS = Tmp;
-    break;
-  }
   case BO_Mul:
     St = LHS.multiply(RHS, RM);
     break;

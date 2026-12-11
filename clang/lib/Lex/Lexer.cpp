@@ -4550,20 +4550,6 @@ LexStart:
       Kind = tok::unknown;
     break;
 
-  case '`':
-    if (!LangOpts.CPlus) {
-      Kind = tok::unknown;
-      break;
-    }
-    Char = getCharAndSize(CurPtr, SizeTmp);
-    if (Char == '=') {
-      Kind = tok::backtickequal;
-      CurPtr = ConsumeChar(CurPtr, SizeTmp, Result);
-    } else {
-      Kind = tok::backtick;
-    }
-    break;
-
   // UCNs (C99 6.4.3, C++11 [lex.charset]p2)
   case '\\':
     if (!LangOpts.AsmPreprocessor) {

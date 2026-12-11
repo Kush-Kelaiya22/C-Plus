@@ -50,7 +50,6 @@ public:
       switch (BinOp->getOpcode()) {
       case BO_PtrMemD:   DISPATCH(BinPtrMemD,   BinaryOperator);
       case BO_PtrMemI:   DISPATCH(BinPtrMemI,   BinaryOperator);
-      case BO_Power:     DISPATCH(BinPower,     BinaryOperator);
       case BO_Mul:       DISPATCH(BinMul,       BinaryOperator);
       case BO_Div:       DISPATCH(BinDiv,       BinaryOperator);
       case BO_Rem:       DISPATCH(BinRem,       BinaryOperator);
@@ -73,7 +72,6 @@ public:
       case BO_LAnd:      DISPATCH(BinLAnd,      BinaryOperator);
       case BO_LOr :      DISPATCH(BinLOr,       BinaryOperator);
       case BO_Assign:    DISPATCH(BinAssign,    BinaryOperator);
-      case BO_PowerAssign: DISPATCH(BinPowerAssign, CompoundAssignOperator);
       case BO_MulAssign: DISPATCH(BinMulAssign, CompoundAssignOperator);
       case BO_DivAssign: DISPATCH(BinDivAssign, CompoundAssignOperator);
       case BO_RemAssign: DISPATCH(BinRemAssign, CompoundAssignOperator);

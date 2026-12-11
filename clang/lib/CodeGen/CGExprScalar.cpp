@@ -829,77 +829,6 @@ public:
   }
 
   // Binary Operators.
-  Value *EmitPower(const BinOpInfo &Ops) {
-    if (Ops.Ty->isFloatingType()) {
-      llvm::Function *PowFn =
-          CGF.CGM.getIntrinsic(llvm::Intrinsic::pow, {Ops.LHS->getType()});
-      return Builder.CreateCall(PowFn, {Ops.LHS, Ops.RHS}, "pow");
-    }
-
-    llvm::Type *IntTy = Ops.LHS->getType();
-    llvm::Constant *Zero = llvm::ConstantInt::get(IntTy, 0);
-    llvm::Constant *One = llvm::ConstantInt::get(IntTy, 1);
-
-    const bool IsSigned = Ops.Ty->isSignedIntegerOrEnumerationType();
-    llvm::BasicBlock *EntryBB = Builder.GetInsertBlock();
-    llvm::BasicBlock *NegBB = nullptr;
-    llvm::BasicBlock *LoopCondBB = CGF.createBasicBlock("pow.cond");
-    llvm::BasicBlock *LoopBodyBB = CGF.createBasicBlock("pow.body");
-    llvm::BasicBlock *DoneBB = CGF.createBasicBlock("pow.done");
-    llvm::Value *NegRes = nullptr;
-
-    if (IsSigned) {
-      NegBB = CGF.createBasicBlock("pow.neg");
-      llvm::Value *IsNeg = Builder.CreateICmpSLT(Ops.RHS, Zero, "pow.isneg");
-      Builder.CreateCondBr(IsNeg, NegBB, LoopCondBB);
-
-      // Negative exponent: compute in double, then truncate toward zero into
-      // the integer type. fptosi.sat keeps 0 ` -n (infinity) well defined.
-      CGF.EmitBlock(NegBB);
-      llvm::Type *DblTy = Builder.getDoubleTy();
-      llvm::Value *FB = Builder.CreateSIToFP(Ops.LHS, DblTy, "pow.fbase");
-      llvm::Value *FE = Builder.CreateSIToFP(Ops.RHS, DblTy, "pow.fexp");
-      llvm::Function *PowFn =
-          CGF.CGM.getIntrinsic(llvm::Intrinsic::pow, {DblTy});
-      llvm::Value *FRes = Builder.CreateCall(PowFn, {FB, FE}, "pow.fres");
-      llvm::Function *SatFn = CGF.CGM.getIntrinsic(
-          llvm::Intrinsic::fptosi_sat, {IntTy, DblTy});
-      NegRes = Builder.CreateCall(SatFn, {FRes}, "pow.trunc");
-      Builder.CreateBr(DoneBB);
-    } else {
-      Builder.CreateBr(LoopCondBB);
-    }
-
-    CGF.EmitBlock(LoopCondBB);
-    llvm::PHINode *ResPhi = Builder.CreatePHI(IntTy, 2, "pow.res");
-    llvm::PHINode *BasePhi = Builder.CreatePHI(IntTy, 2, "pow.base");
-    llvm::PHINode *ExpPhi = Builder.CreatePHI(IntTy, 2, "pow.exp");
-    ResPhi->addIncoming(One, EntryBB);
-    BasePhi->addIncoming(Ops.LHS, EntryBB);
-    ExpPhi->addIncoming(Ops.RHS, EntryBB);
-    llvm::Value *ExpNonZero = Builder.CreateICmpNE(ExpPhi, Zero, "pow.nz");
-    Builder.CreateCondBr(ExpNonZero, LoopBodyBB, DoneBB);
-
-    CGF.EmitBlock(LoopBodyBB);
-    llvm::Value *Odd =
-        Builder.CreateTrunc(ExpPhi, Builder.getInt1Ty(), "pow.odd");
-    llvm::Value *MulRes = Builder.CreateMul(ResPhi, BasePhi, "pow.mul");
-    llvm::Value *NextRes = Builder.CreateSelect(Odd, MulRes, ResPhi, "pow.nres");
-    llvm::Value *NextBase = Builder.CreateMul(BasePhi, BasePhi, "pow.nbase");
-    llvm::Value *NextExp = Builder.CreateLShr(ExpPhi, One, "pow.nexp");
-    ResPhi->addIncoming(NextRes, LoopBodyBB);
-    BasePhi->addIncoming(NextBase, LoopBodyBB);
-    ExpPhi->addIncoming(NextExp, LoopBodyBB);
-    Builder.CreateBr(LoopCondBB);
-
-    CGF.EmitBlock(DoneBB);
-    llvm::PHINode *FinalPhi = Builder.CreatePHI(IntTy, 2, "pow.final");
-    if (IsSigned)
-      FinalPhi->addIncoming(NegRes, NegBB);
-    FinalPhi->addIncoming(ResPhi, LoopCondBB);
-    return FinalPhi;
-  }
-
   Value *EmitMul(const BinOpInfo &Ops) {
     if (Ops.Ty->isSignedIntegerOrEnumerationType() ||
         Ops.Ty->isUnsignedIntegerType()) {
@@ -1032,7 +961,6 @@ public:
     ApplyAtomGroup Grp(CGF.getDebugInfo());                                    \
     return EmitCompoundAssign(E, &ScalarExprEmitter::Emit##OP);                \
   }
-  HANDLEBINOP(Power)
   HANDLEBINOP(Mul)
   HANDLEBINOP(Div)
   HANDLEBINOP(Rem)
@@ -6327,7 +6255,6 @@ LValue CodeGenFunction::EmitCompoundAssignmentLValue(
     case BO_##Op##Assign:                                                     \
       return Scalar.EmitCompoundAssignLValue(E, &ScalarExprEmitter::Emit##Op, \
                                              Result)
-  COMPOUND_OP(Power);
   COMPOUND_OP(Mul);
   COMPOUND_OP(Div);
   COMPOUND_OP(Rem);

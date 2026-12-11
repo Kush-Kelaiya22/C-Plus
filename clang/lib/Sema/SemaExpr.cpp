@@ -11252,8 +11252,7 @@ static void diagnoseScopedEnums(Sema &S, const SourceLocation Loc,
 QualType Sema::CheckMultiplyDivideOperands(ExprResult &LHS, ExprResult &RHS,
                                            SourceLocation Loc,
                                            BinaryOperatorKind Opc) {
-  bool IsCompAssign =
-      Opc == BO_MulAssign || Opc == BO_DivAssign || Opc == BO_PowerAssign;
+  bool IsCompAssign = Opc == BO_MulAssign || Opc == BO_DivAssign;
   bool IsDiv = Opc == BO_Div || Opc == BO_DivAssign;
 
   checkArithmeticNull(*this, LHS, RHS, Loc, /*IsCompare=*/false);
@@ -15278,7 +15277,6 @@ BinaryOperatorKind Sema::ConvertTokenKindToBinaryOpcode(tok::TokenKind Kind) {
   case tok::periodstar:           Opc = BO_PtrMemD; break;
   case tok::arrowstar:            Opc = BO_PtrMemI; break;
   case tok::star:                 Opc = BO_Mul; break;
-  case tok::backtick:             Opc = BO_Power; break;
   case tok::slash:                Opc = BO_Div; break;
   case tok::percent:              Opc = BO_Rem; break;
   case tok::plus:                 Opc = BO_Add; break;
@@ -15299,7 +15297,6 @@ BinaryOperatorKind Sema::ConvertTokenKindToBinaryOpcode(tok::TokenKind Kind) {
   case tok::pipepipe:             Opc = BO_LOr; break;
   case tok::equal:                Opc = BO_Assign; break;
   case tok::starequal:            Opc = BO_MulAssign; break;
-  case tok::backtickequal:        Opc = BO_PowerAssign; break;
   case tok::slashequal:           Opc = BO_DivAssign; break;
   case tok::percentequal:         Opc = BO_RemAssign; break;
   case tok::plusequal:            Opc = BO_AddAssign; break;
@@ -15616,7 +15613,6 @@ ExprResult Sema::CreateBuiltinBinOp(SourceLocation OpLoc,
     ResultTy = CheckPointerToMemberOperands(LHS, RHS, VK, OpLoc,
                                             Opc == BO_PtrMemI);
     break;
-  case BO_Power:
   case BO_Mul:
   case BO_Div:
     ConvertHalfVec = true;
@@ -15672,7 +15668,6 @@ ExprResult Sema::CreateBuiltinBinOp(SourceLocation OpLoc,
     ConvertHalfVec = true;
     ResultTy = CheckLogicalOperands(LHS, RHS, OpLoc, Opc);
     break;
-  case BO_PowerAssign:
   case BO_MulAssign:
   case BO_DivAssign:
     ConvertHalfVec = true;

@@ -136,7 +136,6 @@ double unbox_sum<double>(Box<double> *b) {
 
 int main() {
   // M1 runtime
-  if (rt_ipow(3, 5) != 243) return 1;
   // M2 runtime
   if (rupee() + nepal::rupee() != 30) return 5;
   if (add_default(5) != 15) return 6;

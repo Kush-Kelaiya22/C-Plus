@@ -5,16 +5,16 @@
 // RUN: %t.exe
 
 #ifdef C_UNIT
-int cplus_pow(int a, int b);
+int cplus_mul(int a, int b);
 
 int c_add(int a, int b) {
-  return a + b + (cplus_pow(2, 3) == 8 ? 0 : -1000);
+  return a + b + (cplus_mul(2, 3) == 6 ? 0 : -1000);
 }
 #endif
 
 #ifdef CPLUS_UNIT
-int cplus_pow(int a, int b) {
-  return a ` b;
+int cplus_mul(int a, int b) {
+  return a * b;
 }
 
 namespace math {
@@ -24,14 +24,14 @@ int triple(int x) { return x * 3; }
 
 #ifdef CPP_UNIT
 int c_add(int a, int b);
-int cplus_pow(int a, int b);
+int cplus_mul(int a, int b);
 
 namespace math {
 int triple(int x);
 }
 
 int main() {
-  int total = c_add(3, 4) + cplus_pow(2, 5) + math::triple(5);
-  return total == 54 ? 0 : 1;
+  int total = c_add(3, 4) + cplus_mul(2, 5) + math::triple(5);
+  return total == 32 ? 0 : 1;
 }
 #endif

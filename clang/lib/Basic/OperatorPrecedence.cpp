@@ -43,7 +43,6 @@ prec::Level getBinOpPrecedence(tok::TokenKind Kind, bool GreaterThanIsOperator,
   case tok::starequal:
   case tok::slashequal:
   case tok::percentequal:
-  case tok::backtickequal:
   case tok::plusequal:
   case tok::minusequal:
   case tok::lesslessequal:
@@ -73,7 +72,6 @@ prec::Level getBinOpPrecedence(tok::TokenKind Kind, bool GreaterThanIsOperator,
   case tok::percent:
   case tok::slash:
   case tok::star:                 return prec::Multiplicative;
-  case tok::backtick:             return prec::Power;
   case tok::periodstar:
   case tok::arrowstar:            return prec::PointerToMember;
   }

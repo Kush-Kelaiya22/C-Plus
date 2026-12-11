@@ -262,8 +262,6 @@ PUNCTUATOR(coloncolon,          "::")
 PUNCTUATOR(at,                  "@")
 
 // C+ support.
-PUNCTUATOR(backtick,            "`")
-PUNCTUATOR(backtickequal,       "`=")
 
 // CUDA support.
 PUNCTUATOR(lesslessless,          "<<<")

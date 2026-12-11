@@ -13,10 +13,6 @@
       "match": "@embed\\b|@[A-Za-z_][A-Za-z0-9_]*"
     },
     {
-      "name": "keyword.operator.power.cplus",
-      "match": "`=|`"
-    },
-    {
       "name": "constant.language.cplus",
       "match": "\\b__CPLUS__\\b"
     },

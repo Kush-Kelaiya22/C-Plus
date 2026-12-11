@@ -1,0 +1,50 @@
+#include <stdint.h>
+#ifdef USE_ESP_IDF
+#include "esp_err.h"
+#else
+typedef int32_t esp_err_t;
+#define ESP_OK 0
+#endif
+
+enum struct PinMode : uint8_t {
+  Input  = 0,
+  Output = 1,
+};
+
+struct RegBase {
+public:
+  volatile uint32_t ctrl;
+};
+
+struct GpioPort {
+  @embed RegBase;
+public:
+  volatile uint32_t out;
+  PinMode mode;
+};
+
+template <typename T>
+struct RingBuf {
+public:
+  T data[8];
+  uint8_t head;
+};
+
+template <typename T>
+void ring_push(RingBuf<T> *rb, T val) {
+  rb->data[rb->head & 7] = val;
+  rb->head++;
+}
+
+constexpr uint32_t gpio_mask(uint8_t pin) {
+  return 1u << pin;
+}
+
+esp_err_t init_board(GpioPort *port, uint8_t pin) {
+  port->ctrl = 1u;
+  port->out |= gpio_mask(pin);
+  port->mode = PinMode::Output;
+  RingBuf<uint32_t> rb{};
+  ring_push(&rb, port->out);
+  return ESP_OK;
+}

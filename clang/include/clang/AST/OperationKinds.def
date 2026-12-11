@@ -385,7 +385,6 @@ CAST_OPERATION(HLSLAggregateSplatCast)
 BINARY_OPERATION(PtrMemD, ".*")
 BINARY_OPERATION(PtrMemI, "->*")
 // [C99 6.5.5] Multiplicative operators.
-BINARY_OPERATION(Power, "`")
 BINARY_OPERATION(Mul, "*")
 BINARY_OPERATION(Div, "/")
 BINARY_OPERATION(Rem, "%")
@@ -419,7 +418,6 @@ BINARY_OPERATION(LOr, "||")
 BINARY_OPERATION(Assign, "=")
 // PowerAssign must directly precede MulAssign, mirroring Power/Mul, because
 // BinaryOperator::getOpForCompoundAssignment relies on matching offsets.
-BINARY_OPERATION(PowerAssign, "`=")
 BINARY_OPERATION(MulAssign, "*=")
 BINARY_OPERATION(DivAssign, "/=")
 BINARY_OPERATION(RemAssign, "%=")

@@ -39,7 +39,6 @@ namespace prec {
     Shift           = 12,   // <<, >>
     Additive        = 13,   // -, +
     Multiplicative  = 14,   // *, /, %
-    Power           = 15,   // `
     PointerToMember = 16    // .*, ->*
   };
 }

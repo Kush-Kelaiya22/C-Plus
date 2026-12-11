@@ -19,7 +19,7 @@
       {
         "id": "cplus",
         "aliases": ["C+", "cplus"],
-        "extensions": [".c+", ".h+"],
+        "extensions": [".c+", ".cp", ".h+", ".hp"],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -57,6 +57,27 @@
           "type": "boolean",
           "default": true,
           "description": "Enable live clang+ -fsyntax-only diagnostics"
+        },
+        "cplus.inlayHints.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable parameter name and deduced auto type inlay hints"
+        },
+        "cplus.semanticHighlighting.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable AST-backed semantic token highlighting"
+        },
+        "cplus.includePaths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Additional -I include directories for clang+ IntelliSense"
+        },
+        "cplus.format.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable clang-format document and range formatting"
         }
       }
     }
