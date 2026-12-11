@@ -216,6 +216,9 @@ static void MarkIdentifierAsKeywordInCpp(IdentifierTable &Table,
 static void AddKeyword(StringRef Keyword,
                        tok::TokenKind TokenCode, unsigned Flags,
                        const LangOptions &LangOpts, IdentifierTable &Table) {
+  if (LangOpts.CPlus && TokenCode == tok::kw_class)
+    return;
+
   KeywordStatus AddResult = getKeywordStatus(LangOpts, Flags);
 
   // Don't add this keyword if disabled in this language and isn't otherwise

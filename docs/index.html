@@ -125,7 +125,7 @@ struct Sealed { int id; }; // compile error if embedded</code></pre>
               <div>
                 <h3>Lexical Scope Without Overloading</h3>
                 <p>Use <code>namespace</code> and <code>using</code> for explicit scope resolution without Argument-Dependent Lookup (ADL) or function overloading.</p>
-                <p><code>enum struct</code> / <code>enum class</code> enforce explicit underlying types with no implicit integer conversion. Functions support positional default arguments.</p>
+                <p><code>enum struct</code> enforces explicit underlying types with no implicit integer conversion. Functions support positional default arguments.</p>
               </div>
 <pre><code>namespace net_v4 { int mtu() { return 1500; } }
 namespace net_v6 { int mtu() { return 1280; } }

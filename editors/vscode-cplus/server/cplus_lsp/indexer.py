@@ -20,7 +20,7 @@ _KEYWORDS = {
     "public", "register", "requires", "restrict", "return", "short", "signed",
     "sizeof", "static", "static_assert", "struct", "switch", "template",
     "true", "typedef", "typename", "union", "unsigned", "using", "void",
-    "volatile", "while", "bool", "class",
+    "volatile", "while", "bool",
 }
 
 
@@ -537,8 +537,8 @@ class WorkspaceIndexer:
                 lno += 1
                 continue
 
-            # Enum struct / enum class
-            enum_m = re.match(r"^\s*enum\s+(?:struct|class)\s+([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_][\w\s\*]*?))?\s*(\{)?\s*$", stripped)
+            # Enum struct
+            enum_m = re.match(r"^\s*enum\s+struct\s+([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_][\w\s\*]*?))?\s*(\{)?\s*$", stripped)
             if enum_m:
                 ename = enum_m.group(1)
                 underlying = (enum_m.group(2) or "int").strip()

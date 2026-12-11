@@ -39,3 +39,7 @@ int bad_range_for(int *p) {
   for (auto x : p) s += x; // CHECK: error:
   return s;
 }
+
+// Forbidden: class keyword and enum class
+class BadClass { int x; }; // CHECK: error:
+enum class BadEnum : int { A = 0 }; // CHECK: error:

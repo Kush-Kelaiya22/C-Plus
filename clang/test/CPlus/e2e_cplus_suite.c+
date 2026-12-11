@@ -4,7 +4,7 @@
 // M0: __CPLUS__ macro
 static_assert(__CPLUS__ == 202612L, "__CPLUS__ must be 202612L");
 
-// M2: Namespaces, using, enum struct/class, default arguments
+// M2: Namespaces, using, enum struct, default arguments
 namespace india {
 int rupee() { return 10; }
 }
@@ -14,7 +14,7 @@ int rupee() { return 20; }
 using india::rupee;
 
 enum struct Color : unsigned char { Red = 1, Green = 2 };
-enum class Status : int { Ok = 0, Fail = 1 };
+enum struct Status : int { Ok = 0, Fail = 1 };
 
 int add_default(int a, int b = 10) { return a + b; }
 

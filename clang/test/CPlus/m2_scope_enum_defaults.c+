@@ -15,7 +15,7 @@ int rupee() { return 2; }
 using india::rupee;
 
 enum struct Color : unsigned char { Red = 1, Blue = 2 };
-enum class Status : int { Ok = 0, Err = 1 };
+enum struct Status : int { Ok = 0, Err = 1 };
 
 // CHECK-LABEL: define dso_local {{.*}}@global_fn(
 int global_fn(int a, int b = 10) {

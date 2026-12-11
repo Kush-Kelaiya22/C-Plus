@@ -47,7 +47,6 @@ CPLUS_KEYWORDS = [
     "do",
     "else",
     "enum",
-    "enum class",
     "enum struct",
     "false",
     "for",
