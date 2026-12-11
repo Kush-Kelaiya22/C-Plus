@@ -795,6 +795,14 @@ def _handle_definition(server: Any, params: dict[str, Any], kind: str) -> Any:
     pos = params["position"]
     line, col = pos["line"], pos["character"]
     text = _get_doc(server, uri)
+    # F12 on #include <...> or "..." opens the header
+    for lnk in _handle_document_link(server, params):
+        r = lnk["range"]
+        if r["start"]["line"] == line and r["start"]["character"] <= col <= r["end"]["character"]:
+            return {
+                "uri": lnk["target"],
+                "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}},
+            }
     word, _, _ = _word_at(text, line, col)
     if not word:
         return None

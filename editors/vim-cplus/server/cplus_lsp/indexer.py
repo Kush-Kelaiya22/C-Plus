@@ -737,7 +737,11 @@ class WorkspaceIndexer:
 
             emb_m = re.match(r"^@embed\s+([A-Za-z_]\w*(?:<[^>]+>)?)\s*;?", s)
             if emb_m:
-                embeds.append(_strip_template_args(emb_m.group(1)))
+                bname = _strip_template_args(emb_m.group(1))
+                embeds.append(bname)
+                if not hasattr(self, "_embed_access"):
+                    self._embed_access: dict[tuple[str, str], str] = {}
+                self._embed_access[(name, bname)] = access
                 continue
 
             fr_m = re.match(r"^friend\s+.*?\b([A-Za-z_]\w*)\s*\(", s)
@@ -852,17 +856,20 @@ class WorkspaceIndexer:
                     result.append(f)
 
         visited_bases: set[str] = {base_name}
-        self._collect_embedded_fields(sinfo.embeds, is_friend, visited_bases, seen, result)
+        self._collect_embedded_fields(base_name, sinfo.embeds, is_friend, is_friend, visited_bases, seen, result)
         return result
 
     def _collect_embedded_fields(
         self,
+        parent_name: str,
         embeds: Iterable[str],
+        is_direct_friend: bool,
         allow_protected: bool,
         visited: set[str],
         seen: set[str],
         out: list[FieldInfo],
     ) -> None:
+        embed_acc_map = getattr(self, "_embed_access", {})
         for bname in embeds:
             clean_b = _strip_template_args(bname)
             if clean_b in visited:
@@ -871,20 +878,29 @@ class WorkspaceIndexer:
             binfo = self._get_struct_def(clean_b)
             if not binfo:
                 continue
+            emb_acc = embed_acc_map.get((parent_name, clean_b), "public")
             for f in binfo.fields:
-                if f.access == "public" or (allow_protected and f.access == "protected"):
-                    if f.name not in seen:
-                        seen.add(f.name)
-                        out.append(FieldInfo(
-                            name=f.name,
-                            type_str=f.type_str,
-                            access=f.access,
-                            origin_struct=f.origin_struct,
-                            via_embed=True,
-                            doc=f.doc,
-                            loc=f.loc,
-                        ))
-            self._collect_embedded_fields(binfo.embeds, allow_protected, visited, seen, out)
+                if f.access == "private":
+                    continue
+                if emb_acc == "public":
+                    visible = (f.access == "public") or (allow_protected and f.access == "protected")
+                elif emb_acc == "protected":
+                    visible = allow_protected
+                else:
+                    visible = is_direct_friend
+                if visible and f.name not in seen:
+                    seen.add(f.name)
+                    out.append(FieldInfo(
+                        name=f.name,
+                        type_str=f.type_str,
+                        access=f.access,
+                        origin_struct=f.origin_struct,
+                        via_embed=True,
+                        doc=f.doc,
+                        loc=f.loc,
+                    ))
+            if emb_acc != "private":
+                self._collect_embedded_fields(clean_b, binfo.embeds, False, allow_protected, visited, seen, out)
 
     def _get_struct_def(self, name: str) -> StructInfo | None:
         candidates = self.structs.get(name, [])

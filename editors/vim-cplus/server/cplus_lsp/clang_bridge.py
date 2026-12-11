@@ -50,6 +50,7 @@ def run_diagnostics(
     except (subprocess.TimeoutExpired, OSError):
         return []
 
+    text_lines = text.splitlines()
     diagnostics: list[dict[str, Any]] = []
     for raw_line in proc.stderr.decode("utf-8", errors="replace").splitlines():
         m = _DIAG_RE.match(raw_line)
@@ -57,13 +58,20 @@ def run_diagnostics(
             continue
         line = max(0, int(m.group(1)) - 1)
         col = max(0, int(m.group(2)) - 1)
+        end_col = col + 1
+        if 0 <= line < len(text_lines):
+            ln = text_lines[line]
+            if col < len(ln) and (ln[col].isalnum() or ln[col] == "_"):
+                end_col = col
+                while end_col < len(ln) and (ln[end_col].isalnum() or ln[end_col] == "_"):
+                    end_col += 1
         severity = _SEVERITY_MAP.get(m.group(4), 1)
         message = m.group(5).strip()
         diagnostics.append(
             {
                 "range": {
                     "start": {"line": line, "character": col},
-                    "end": {"line": line, "character": col + 1},
+                    "end": {"line": line, "character": end_col},
                 },
                 "severity": severity,
                 "source": "clang+",
