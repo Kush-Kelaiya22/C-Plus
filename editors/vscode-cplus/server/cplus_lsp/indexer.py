@@ -1039,6 +1039,7 @@ class WorkspaceIndexer:
                 "template_params": fn.template_params,
                 "params": [{"type": pt, "name": pn, "default": pd} for pt, pn, pd in fn.params],
                 "file": os.path.basename(fn.loc.path),
+                "loc": fn.loc,
             }
         if name in self.structs and self.structs[name]:
             st = next((s for s in self.structs[name] if s.is_definition), self.structs[name][0])
@@ -1050,6 +1051,7 @@ class WorkspaceIndexer:
                 "doc": st.doc,
                 "template_params": st.template_params,
                 "file": os.path.basename(st.loc.path),
+                "loc": st.loc,
             }
         if name in self.enums and self.enums[name]:
             en = self.enums[name][0]
@@ -1060,6 +1062,7 @@ class WorkspaceIndexer:
                 "signature": f"enum struct {en.name}{und}",
                 "doc": en.doc,
                 "file": os.path.basename(en.loc.path),
+                "loc": en.loc,
             }
         if name in self.vars and self.vars[name]:
             v = self.vars[name][0]
@@ -1069,6 +1072,7 @@ class WorkspaceIndexer:
                 "signature": f"{v.type_str} {v.name}".strip(),
                 "doc": v.doc,
                 "file": os.path.basename(v.loc.path),
+                "loc": v.loc,
             }
         if name in self.macros and self.macros[name]:
             m = self.macros[name][0]
@@ -1079,6 +1083,7 @@ class WorkspaceIndexer:
                 "signature": f"#define {m.name}{mp} {m.value}".strip(),
                 "doc": m.doc,
                 "file": os.path.basename(m.loc.path),
+                "loc": m.loc,
             }
         if name in self.concepts and self.concepts[name]:
             c = self.concepts[name][0]
@@ -1088,6 +1093,7 @@ class WorkspaceIndexer:
                 "signature": f"concept {c.name}",
                 "doc": c.doc,
                 "file": os.path.basename(c.loc.path),
+                "loc": c.loc,
             }
         return None
 
