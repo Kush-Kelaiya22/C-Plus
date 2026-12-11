@@ -56,6 +56,12 @@ void inspect_header(PacketHeader *h) {
   (void)h-&gt;length;
 }
 
+@noembed
+struct Sealed {
+public:
+  int id; // cannot be embedded into another struct
+};
+
 void use_packet(Ipv4Packet *pkt) {
   inspect_header(pkt); // implicit Outer* -&gt; Base* upcast
 }</code></pre>
