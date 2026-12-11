@@ -87,7 +87,7 @@
       <div class="container">
         <div class="section-head">
           <h2>Operator Precedence &amp; Associativity</h2>
-          <p class="section-sub">C+ adds <code>`</code> (power) and <code>`=</code> (power assignment) to the standard C operator table.</p>
+          <p class="section-sub">Standard C operator precedence and associativity supported in C+.</p>
         </div>
         <table class="spec-table">
           <thead>
@@ -110,12 +110,6 @@
               <td><code>+</code> <code>-</code> <code>!</code> <code>~</code> <code>*</code> <code>&amp;</code> <code>sizeof</code> <code>(type)</code></td>
               <td>Right-to-left</td>
               <td>Unary prefix operators</td>
-            </tr>
-            <tr>
-              <td><strong>14 (C+ Power)</strong></td>
-              <td><code>`</code></td>
-              <td><strong>Right-to-left</strong></td>
-              <td>Higher than <code>*</code> / <code>/</code>; integer &amp; float; negative signed exp truncates toward zero</td>
             </tr>
             <tr>
               <td>13</td>
@@ -155,9 +149,9 @@
             </tr>
             <tr>
               <td><strong>2</strong></td>
-              <td><code>=</code> <code>`=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>+=</code> <code>-=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&amp;=</code> <code>^=</code> <code>|=</code></td>
+              <td><code>=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>+=</code> <code>-=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&amp;=</code> <code>^=</code> <code>|=</code></td>
               <td>Right-to-left</td>
-              <td>Assignment &amp; compound assignment (including <code>`=</code>)</td>
+              <td>Assignment &amp; compound assignment</td>
             </tr>
             <tr>
               <td>1 (Lowest)</td>

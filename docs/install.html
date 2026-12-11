@@ -48,7 +48,7 @@ clang+ --version</code>
           </div>
           <div class="card">
             <h3>Compile &amp; Run</h3>
-            <p>Pass <code>-fuse-ld=lld</code> and <code>-lm</code> when using the power operator (<code>`</code> / <code>`=</code>).</p>
+            <p>Pass <code>-fuse-ld=lld</code> when linking with LLD and <code>-lm</code> when using math library functions.</p>
             <div class="cmd-block">
               <code>clang+ -fuse-ld=lld hello.c+ -lm -o hello
 ./hello
