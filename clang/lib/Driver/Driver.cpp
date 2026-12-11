@@ -7499,7 +7499,8 @@ llvm::StringRef clang::driver::getDriverMode(StringRef ProgName,
   }
   if (Opt.empty()) {
     StringRef Base = llvm::sys::path::stem(ProgName);
-    if (Base == "clang+" || Base == "c+")
+    if (Base == "clang+" || Base == "c+" ||
+        Base.ends_with("-clang+") || Base.ends_with("-c+"))
       return "c+";
     Opt = ToolChain::getTargetAndModeFromProgramName(ProgName).DriverMode;
   }
