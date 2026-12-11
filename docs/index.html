@@ -39,7 +39,7 @@
         <div class="hero-code">
           <div class="code-header">
             <span>packet.c+</span>
-            <span>clang+ -fuse-ld=lld packet.c+ -lm</span>
+            <span>clang+ -fuse-ld=lld packet.c+</span>
           </div>
 <pre><code>struct PacketHeader {
 protected:
@@ -56,8 +56,8 @@ private:
   friend unsigned int verify_crc(Ipv4Packet *pkt);
 };
 
-double backoff_ms(double base, double factor, int retry = 3) {
-  return base * (factor ` (double)retry);
+unsigned int verify_crc(Ipv4Packet *pkt) {
+  return pkt-&gt;magic ^ pkt-&gt;crc32;
 }</code></pre>
         </div>
       </div>

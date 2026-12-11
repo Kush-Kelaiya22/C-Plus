@@ -132,12 +132,12 @@ int c_add(int a, int b) { return a + b; }
 
 // engine.c+ (compiled with clang+)
 int c_add(int a, int b);
-int cplus_pow(int a, int b) { return a ` b; }
+int cplus_mul(int a, int b) { return a * b; }
 
 // main.cpp (compiled with clang++ -fcplus)
 int c_add(int a, int b);
-int cplus_pow(int a, int b);
-int main() { return c_add(3, 4) + cplus_pow(2, 5) == 39 ? 0 : 1; }</code></pre>
+int cplus_mul(int a, int b);
+int main() { return c_add(3, 4) + cplus_mul(2, 5) == 17 ? 0 : 1; }</code></pre>
           </div>
         </div>
       </div>
