@@ -53,7 +53,7 @@ clang+ --version</code>
               <code>clang+ -fuse-ld=lld hello.c+ -lm -o hello
 ./hello
 
-# Multi-file C + C+ + C++ interop (no extern "C"):
+# Multi-file C + C+ + C++ interop:
 clang -c helper.c -o helper.o
 clang+ -c app.c+ -o app.o
 clang -fuse-ld=lld helper.o app.o -lm -o app</code>
@@ -95,16 +95,16 @@ ninja -C build clang lld FileCheck not count llvm-config
       <div class="container">
         <div class="section-head">
           <h2>3. Editor Support</h2>
-          <p class="section-sub">Full syntax highlighting, autocomplete, Go to Definition, hover docs, formatting, and live <code>clang+</code> diagnostics.</p>
+          <p class="section-sub">Custom <code>cplus-lsp</code> Language Server for <code>.c+</code>, <code>.cp</code>, <code>.h+</code>, and <code>.hp</code>: access-aware autocomplete, Doxygen hover &amp; signature help, semantic tokens, inlay hints, Go to Definition/References/Rename, <code>@embed</code> type hierarchy, and live <code>clang+</code> diagnostics. Plain <code>clang++</code> keeps C+ disabled unless <code>-fcplus</code> is passed.</p>
         </div>
         <div class="three-col">
           <div class="card">
             <h3>VS Code</h3>
-            <p>Install the extension and point <code>cplus.compilerPath</code> in <code>settings.json</code> to your <code>clang+</code> binary.</p>
+            <p>Install the self-contained extension (includes <code>cplus-lsp</code>) and point <code>cplus.compilerPath</code> in <code>settings.json</code> to your <code>clang+</code> binary.</p>
             <div class="cmd-block">
               <code>mkdir -p ~/.vscode/extensions
-cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0</code>
-              <button class="copy-btn" data-copy="mkdir -p ~/.vscode/extensions&#10;cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-language-0.1.0">Copy</button>
+cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-1.0.0</code>
+              <button class="copy-btn" data-copy="mkdir -p ~/.vscode/extensions&#10;cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-1.0.0">Copy</button>
             </div>
           </div>
           <div class="card">
