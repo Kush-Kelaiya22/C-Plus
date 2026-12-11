@@ -48,16 +48,16 @@ clang+ --version</code>
           </div>
           <div class="card">
             <h3>Compile &amp; Run</h3>
-            <p>Pass <code>-fuse-ld=lld</code> when linking with LLD and <code>-lm</code> when using math library functions.</p>
+            <p>Pass <code>-fuse-ld=lld</code> when linking with LLD.</p>
             <div class="cmd-block">
-              <code>clang+ -fuse-ld=lld hello.c+ -lm -o hello
+              <code>clang+ -fuse-ld=lld hello.c+ -o hello
 ./hello
 
 # Multi-file C + C+ + C++ interop:
 clang -c helper.c -o helper.o
 clang+ -c app.c+ -o app.o
-clang -fuse-ld=lld helper.o app.o -lm -o app</code>
-              <button class="copy-btn" data-copy="clang+ -fuse-ld=lld hello.c+ -lm -o hello&#10;./hello">Copy</button>
+clang -fuse-ld=lld helper.o app.o -o app</code>
+              <button class="copy-btn" data-copy="clang+ -fuse-ld=lld hello.c+ -o hello&#10;./hello">Copy</button>
             </div>
           </div>
         </div>
@@ -102,9 +102,8 @@ ninja -C build clang lld FileCheck not count llvm-config
             <h3>VS Code</h3>
             <p>Install the self-contained extension (includes <code>cplus-lsp</code>) and point <code>cplus.compilerPath</code> in <code>settings.json</code> to your <code>clang+</code> binary.</p>
             <div class="cmd-block">
-              <code>mkdir -p ~/.vscode/extensions
-cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-1.0.0</code>
-              <button class="copy-btn" data-copy="mkdir -p ~/.vscode/extensions&#10;cp -r editors/vscode-cplus ~/.vscode/extensions/cplus.cplus-1.0.0">Copy</button>
+              <code>code --install-extension dist/cplus-1.0.0.vsix --force</code>
+              <button class="copy-btn" data-copy="code --install-extension dist/cplus-1.0.0.vsix --force">Copy</button>
             </div>
           </div>
           <div class="card">
