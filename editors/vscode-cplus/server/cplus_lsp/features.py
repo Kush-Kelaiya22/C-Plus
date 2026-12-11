@@ -533,12 +533,13 @@ def _handle_completion(server: Any, params: dict[str, Any]) -> dict[str, Any]:
             fidx = files_map.get(p)
             if not fidx:
                 continue
-            p_dir = os.path.dirname(p)
             for inc in getattr(fidx, "includes", []) or []:
-                cand = os.path.realpath(inc if os.path.isabs(inc) else os.path.join(p_dir, inc))
-                if cand not in allowed_paths:
-                    allowed_paths.add(cand)
-                    queue.append(cand)
+                res_p, _ = _resolve_include_path(inc, p, server)
+                if res_p is not None:
+                    cand = os.path.realpath(str(res_p))
+                    if cand not in allowed_paths:
+                        allowed_paths.add(cand)
+                        queue.append(cand)
 
         def _in_scope(sym_list: list[Any]) -> Any:
             for s in sym_list:
@@ -778,6 +779,23 @@ def _handle_hover(server: Any, params: dict[str, Any]) -> dict[str, Any] | None:
     pos = params["position"]
     line, col = pos["line"], pos["character"]
     text = _get_doc(server, uri)
+    lines = text.splitlines()
+    if 0 <= line < len(lines):
+        inc_m = re.match(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', lines[line])
+        if inc_m and inc_m.start(1) <= col <= inc_m.end(1):
+            inc_name = inc_m.group(1).strip()
+            res_p, scope = _resolve_include_path(inc_name, _uri_to_path(uri), server)
+            if res_p is not None:
+                val = f"**Included file ({scope})**\n\n`{res_p}`"
+            else:
+                val = f"**Include not found**\n\n`{inc_name}`"
+            return {
+                "contents": {"kind": "markdown", "value": val},
+                "range": {
+                    "start": {"line": line, "character": inc_m.start(1)},
+                    "end": {"line": line, "character": inc_m.end(1)},
+                },
+            }
     word, start_col, end_col = _word_at(text, line, col)
     if not word:
         return None
@@ -1523,23 +1541,46 @@ def handle_request(server: Any, method: str, params: dict[str, Any]) -> Any:
     return None
 
 
+def _resolve_include_path(inc_name: str, cur_file: str, server: Any) -> tuple[Path | None, str]:
+    inc_path = Path(inc_name)
+    if inc_path.is_absolute():
+        return (inc_path.resolve(), "Absolute") if inc_path.is_file() else (None, "Absolute")
+
+    cur_dir = Path(cur_file).parent if cur_file else Path(".")
+    if inc_name.startswith("./") or inc_name.startswith("../"):
+        cand = (cur_dir / inc_name).resolve()
+        return (cand, "Relative") if cand.is_file() else (None, "Relative")
+
+    # Project scope first (irrespective of "" or <>)
+    project_dirs: list[Path] = [cur_dir]
+    for ws in getattr(server, "workspace_roots", []) or []:
+        p = Path(ws)
+        if p.is_dir() and p not in project_dirs:
+            project_dirs.append(p)
+    for inc in getattr(server, "include_paths", []) or []:
+        p = Path(inc)
+        if p.is_dir() and p not in project_dirs:
+            project_dirs.append(p)
+    for root in project_dirs:
+        cand = root / inc_name
+        if cand.is_file():
+            return (cand.resolve(), "Project")
+
+    # Fall back to system libraries and compiler include directories
+    for d in clang_bridge.get_system_include_dirs(getattr(server, "compiler_path", "")):
+        p = Path(d)
+        if p.is_dir():
+            cand = p / inc_name
+            if cand.is_file():
+                return (cand.resolve(), "System / Compiler")
+
+    return (None, "Unresolved")
+
+
 def _handle_document_link(server: Any, params: dict[str, Any]) -> list[dict[str, Any]]:
     uri = params["textDocument"]["uri"]
     text = _get_doc(server, uri)
-    cur_dir = Path(_uri_to_path(uri)).parent
-    search_dirs: list[Path] = [cur_dir]
-    for ws in getattr(server, "workspace_roots", []) or []:
-        p = Path(ws)
-        if p.is_dir() and p not in search_dirs:
-            search_dirs.append(p)
-    for inc in getattr(server, "include_paths", []) or []:
-        p = Path(inc)
-        if p.is_dir() and p not in search_dirs:
-            search_dirs.append(p)
-    for d in clang_bridge.get_system_include_dirs(getattr(server, "compiler_path", "")):
-        p = Path(d)
-        if p.is_dir() and p not in search_dirs:
-            search_dirs.append(p)
+    cur_file = _uri_to_path(uri)
 
     links: list[dict[str, Any]] = []
     inc_re = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
@@ -1548,17 +1589,16 @@ def _handle_document_link(server: Any, params: dict[str, Any]) -> list[dict[str,
         if not m:
             continue
         inc_name = m.group(2).strip()
-        for root in search_dirs:
-            cand = root / inc_name
-            if cand.is_file():
-                links.append(
-                    {
-                        "range": {
-                            "start": {"line": ln_idx, "character": m.start(2)},
-                            "end": {"line": ln_idx, "character": m.end(2)},
-                        },
-                        "target": cand.resolve().as_uri(),
-                    }
-                )
-                break
+        cand, scope = _resolve_include_path(inc_name, cur_file, server)
+        if cand is not None:
+            links.append(
+                {
+                    "range": {
+                        "start": {"line": ln_idx, "character": m.start(2)},
+                        "end": {"line": ln_idx, "character": m.end(2)},
+                    },
+                    "target": cand.as_uri(),
+                    "tooltip": f"{scope}: {cand}",
+                }
+            )
     return links
