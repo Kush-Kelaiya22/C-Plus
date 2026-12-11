@@ -1,0 +1,78 @@
+// RUN: clang+ %s -o %t && %t
+// RUN: %clangxx -fcplus %s -o %t2 && %t2
+
+// 3-level @embed layout, field promotion, and implicit Derived* -> Base* upcast
+struct L0 {
+protected:
+  int l0_prot;
+public:
+  int l0_pub;
+};
+
+struct L1 {
+  @embed L0;
+public:
+  int l1_pub;
+};
+
+struct L2 {
+  @embed L1;
+private:
+  int l2_priv;
+public:
+  int l2_pub;
+  friend int read_l2(L2 *p);
+};
+
+static_assert(__builtin_offsetof(L2, l0_pub) == 4, "L0 at offset 0");
+static_assert(__builtin_offsetof(L2, l1_pub) == 8, "L1 after L0");
+static_assert(__builtin_offsetof(L2, l2_pub) == 16, "L2 after L1");
+
+int get_l0_pub(L0 *b) { return b->l0_pub; }
+
+int read_l2(L2 *p) {
+  // Outer friend can access base protected: and own private:
+  return p->l0_prot + p->l2_priv + get_l0_pub(p);
+}
+
+// Explicit & partial specialization + concept/requires
+template <typename T>
+concept Integral = __is_integral(T);
+
+template <typename T>
+struct Box {
+public:
+  T v;
+};
+
+template <>
+struct Box<bool> {
+public:
+  int v;
+};
+
+template <Integral T>
+T box_get(Box<T> *b) { return b->v; }
+
+consteval int ce_double(int x) { return x * 2; }
+constinit int ci_val = ce_double(7);
+
+int main(void) {
+  L2 obj{};
+  obj.l0_pub = 10;
+  obj.l1_pub = 20;
+  obj.l2_pub = 30;
+  if (read_l2(&obj) != 10) return 1;
+
+  Box<int> bi{5};
+  Box<bool> bb{9};
+  if (box_get(&bi) + bb.v != 14) return 2;
+
+  int arr[3] = {1, 2, 3};
+  int sum = 0;
+  for (auto x : arr) sum += x;
+  if (sum != 6 || ci_val != 14) return 3;
+
+  auto [a, b, c] = arr;
+  return (a + b + c == 6) ? 0 : 4;
+}

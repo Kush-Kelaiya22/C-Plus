@@ -1,0 +1,70 @@
+name: Build & Release C+
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build cmake clang lld
+      - name: Configure
+        run: |
+          cmake -S llvm -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DLLVM_ENABLE_PROJECTS="clang;lld" \
+            -DLLVM_TARGETS_TO_BUILD="X86;ARM;RISCV;AVR" \
+            -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON \
+            -DLLVM_INCLUDE_TESTS=ON
+      - name: Build & Test
+        run: |
+          ninja -C build clang lld FileCheck not count llvm-config
+          ./build/bin/llvm-lit -v clang/test/CPlus
+      - name: Package
+        run: |
+          mkdir -p pkg/cplus-linux-x86_64/bin pkg/cplus-linux-x86_64/lib/clang/23
+          cp build/bin/llvm pkg/cplus-linux-x86_64/bin/llvm
+          cp -r build/lib/clang/23/include pkg/cplus-linux-x86_64/lib/clang/23/
+          (cd pkg/cplus-linux-x86_64/bin && for l in clang+ c+ clang clang++ lld ld.lld; do ln -s llvm "$l"; done)
+          (cd pkg && zip -qry ../cplus-linux-x86_64.zip cplus-linux-x86_64)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cplus-linux-x86_64
+          path: cplus-linux-x86_64.zip
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: |
+          cmake -S llvm -B build -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DLLVM_ENABLE_PROJECTS="clang;lld" `
+            -DLLVM_TARGETS_TO_BUILD="X86;ARM;RISCV;AVR" `
+            -DLLVM_TOOL_LLVM_DRIVER_BUILD=ON
+      - name: Build
+        run: ninja -C build clang lld
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Force -Path pkg/cplus-windows-x86_64/bin, pkg/cplus-windows-x86_64/lib/clang/23 | Out-Null
+          Copy-Item build/bin/llvm.exe pkg/cplus-windows-x86_64/bin/clang+.exe
+          Copy-Item build/bin/llvm.exe pkg/cplus-windows-x86_64/bin/c+.exe
+          Copy-Item build/bin/llvm.exe pkg/cplus-windows-x86_64/bin/lld.exe
+          Copy-Item -Recurse build/lib/clang/23/include pkg/cplus-windows-x86_64/lib/clang/23/
+          Compress-Archive -Path pkg/cplus-windows-x86_64 -DestinationPath cplus-windows-x86_64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cplus-windows-x86_64
+          path: cplus-windows-x86_64.zip

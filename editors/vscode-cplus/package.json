@@ -4,6 +4,7 @@
   "displayName": "C+",
   "description": "C+ (.c+, .h+) language support built on VS Code C/C++ with clang+ IntelliSense",
   "version": "1.0.0",
+  "icon": "icons/icon.png",
   "engines": {
     "vscode": "^1.75.0"
   },
@@ -20,6 +21,10 @@
         "id": "cplus",
         "aliases": ["C+", "cplus"],
         "extensions": [".c+", ".cp", ".h+", ".hp"],
+        "icon": {
+          "light": "icons/cplus.svg",
+          "dark": "icons/cplus.svg"
+        },
         "configuration": "./language-configuration.json"
       }
     ],
@@ -28,6 +33,13 @@
         "language": "cplus",
         "scopeName": "source.cplus",
         "path": "./syntaxes/cplus.tmLanguage.json"
+      }
+    ],
+    "iconThemes": [
+      {
+        "id": "cplus-icons",
+        "label": "C+ Icons",
+        "path": "./icons/cplus-icon-theme.json"
       }
     ],
     "problemMatchers": [

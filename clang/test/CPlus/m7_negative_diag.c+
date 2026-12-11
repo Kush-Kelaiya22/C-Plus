@@ -1,0 +1,41 @@
+// RUN: not clang+ -fsyntax-only %s 2>&1 | FileCheck %s
+
+struct Base {
+protected:
+  int prot;
+private:
+  int priv;
+public:
+  int pub;
+};
+
+struct Derived {
+  @embed Base;
+public:
+  int pub; // CHECK: error:
+};
+
+// Forbidden: member function in struct
+struct BadMember {
+  int f() { return 1; } // CHECK: error:
+};
+
+// Forbidden: standalone function template
+template <typename T>
+T standalone_tpl(T x) { return x; } // CHECK: error:
+
+// Forbidden: function overloading
+int ov_fn(int a) { return a; }
+int ov_fn(double a) { return (int)a; } // CHECK: error:
+
+// Forbidden: Base* -> Derived* implicit downcast
+Derived *bad_downcast(Base *b) {
+  return b; // CHECK: error:
+}
+
+// Forbidden: range-for on pointer
+int bad_range_for(int *p) {
+  int s = 0;
+  for (auto x : p) s += x; // CHECK: error:
+  return s;
+}

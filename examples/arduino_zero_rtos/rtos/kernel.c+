@@ -1,0 +1,84 @@
+using u32 = unsigned int;
+using u8  = unsigned char;
+using TaskFn = void (*)(void);
+
+void task_blink(void);
+void task_telemetry(void);
+
+enum struct TaskState : u8 { Ready = 0, Running = 1, Blocked = 2 };
+
+struct TaskHeader {
+public:
+  u8 id;
+  TaskState state;
+};
+
+struct TaskControlBlock {
+  @embed TaskHeader;
+public:
+  TaskFn entry;
+  u32 ticks;
+};
+
+template <typename T>
+struct MsgQueue {
+public:
+  T buf[4];
+  u8 head;
+  u8 tail;
+};
+
+template <typename T>
+void queue_push(MsgQueue<T> *q, T val) {
+  q->buf[q->head & 3u] = val;
+  q->head++;
+}
+
+constexpr u32 SYST_CSR = 0xE000E010u;
+constexpr u32 SYST_RVR = 0xE000E014u;
+constexpr u32 SYST_CVR = 0xE000E018u;
+
+static TaskControlBlock tasks[4];
+static u8 task_count = 0;
+static volatile u32 sys_ticks = 0;
+
+void rtos_add_task(TaskFn fn) {
+  if (task_count < 4) {
+    tasks[task_count].id    = task_count;
+    tasks[task_count].state = TaskState::Ready;
+    tasks[task_count].entry = fn;
+    tasks[task_count].ticks = 0;
+    task_count++;
+  }
+}
+
+void rtos_tick(void) {
+  sys_ticks = sys_ticks + 1u;
+}
+
+void rtos_main(void) {
+  // Configure SysTick for 1ms @ 48MHz
+  *(volatile u32 *)SYST_RVR = 48000u - 1u;
+  *(volatile u32 *)SYST_CVR = 0u;
+  *(volatile u32 *)SYST_CSR = 0x7u;
+
+  rtos_add_task(task_blink);
+  rtos_add_task(task_telemetry);
+
+  MsgQueue<u32> q{};
+  queue_push(&q, 1u);
+
+  u8 cur = 0;
+  while (1) {
+    if (task_count > 0) {
+      tasks[cur].state = TaskState::Running;
+      tasks[cur].entry();
+      tasks[cur].ticks++;
+      tasks[cur].state = TaskState::Ready;
+      cur++;
+      if (cur >= task_count) {
+        cur = 0;
+      }
+    }
+  }
+}

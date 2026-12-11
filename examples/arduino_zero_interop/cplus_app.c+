@@ -1,0 +1,38 @@
+#include <stdint.h>
+
+uint32_t c_hal_sum(uint32_t a, uint32_t b);
+
+enum struct PinDir : uint8_t { Input = 0, Output = 1 };
+
+struct PortBase {
+public:
+  uint32_t base_addr;
+};
+
+struct ZeroPin {
+  @embed PortBase;
+public:
+  uint32_t pin;
+  PinDir dir;
+};
+
+template <typename T>
+struct Acc {
+public:
+  T value;
+};
+
+template <typename T>
+T acc_add(Acc<T> *a, T delta) {
+  a->value = (T)(a->value + delta);
+  return a->value;
+}
+
+uint32_t cplus_entry(uint32_t x) {
+  ZeroPin p{};
+  p.base_addr = 0x41004400u;
+  p.pin = 17u;
+  p.dir = PinDir::Output;
+  Acc<uint32_t> acc{c_hal_sum(x, p.pin)};
+  return acc_add(&acc, 5u);
+}

@@ -1,0 +1,15 @@
+{
+  "iconDefinitions": {
+    "cplus": { "iconPath": "./cplus.svg" },
+    "cplus-header": { "iconPath": "./cplus-header.svg" }
+  },
+  "fileExtensions": {
+    "c+": "cplus",
+    "cp": "cplus",
+    "h+": "cplus-header",
+    "hp": "cplus-header"
+  },
+  "languageIds": {
+    "cplus": "cplus"
+  }
+}
