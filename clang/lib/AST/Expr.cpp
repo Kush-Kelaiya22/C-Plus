@@ -2187,7 +2187,6 @@ BinaryOperator::getOverloadedOpcode(OverloadedOperatorKind OO) {
 OverloadedOperatorKind BinaryOperator::getOverloadedOperator(Opcode Opc) {
   static const OverloadedOperatorKind OverOps[] = {
     /* .* Cannot be overloaded */OO_None, OO_ArrowStar,
-    /* ` (C+ power) */OO_None,
     OO_Star, OO_Slash, OO_Percent,
     OO_Plus, OO_Minus,
     OO_LessLess, OO_GreaterGreater,
@@ -2199,7 +2198,7 @@ OverloadedOperatorKind BinaryOperator::getOverloadedOperator(Opcode Opc) {
     OO_Pipe,
     OO_AmpAmp,
     OO_PipePipe,
-    OO_Equal, /* `= (C+ power assign) */OO_None, OO_StarEqual,
+    OO_Equal, OO_StarEqual,
     OO_SlashEqual, OO_PercentEqual,
     OO_PlusEqual, OO_MinusEqual,
     OO_LessLessEqual, OO_GreaterGreaterEqual,

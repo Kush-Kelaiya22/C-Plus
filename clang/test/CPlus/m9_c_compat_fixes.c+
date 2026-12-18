@@ -1,0 +1,22 @@
+// RUN: clang+ -fsyntax-only %s
+// RUN: clang+ --target=thumbv6m-none-eabi -mcpu=cortex-m0plus -DARM_SHORT_ENUMS -fsyntax-only %s
+
+struct S { int a; int b; };
+
+void test_struct_assign(struct S *p, struct S v) {
+  *p = v;
+  *p = (struct S){ 1, 2 };
+}
+
+void test_void_ptr(void *vp) {
+  int *ip = vp;
+  int *ip2;
+  ip2 = vp;
+  (void)ip;
+  (void)ip2;
+}
+
+#ifdef ARM_SHORT_ENUMS
+enum SmallEnum { SE_A = 0, SE_B = 1 };
+_Static_assert(sizeof(enum SmallEnum) == 1, "arm-none-eabi C+ must default to -fshort-enums");
+#endif

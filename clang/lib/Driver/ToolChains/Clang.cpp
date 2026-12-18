@@ -7526,9 +7526,14 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
                        (RTTIMode == ToolChain::RM_Disabled)))
     CmdArgs.push_back("-fno-rtti");
 
-  // -fshort-enums=0 is default for all architectures except Hexagon and z/OS.
+  // -fshort-enums=0 is default for all architectures except Hexagon, z/OS,
+  // and bare-metal ARM/Thumb AEABI in C+ mode (matching arm-none-eabi-gcc).
+  bool DefaultShortEnums =
+      TC.getArch() == llvm::Triple::hexagon || Triple.isOSzOS() ||
+      (IsCPlus && (Triple.isARM() || Triple.isThumb()) &&
+       Triple.getOS() == llvm::Triple::UnknownOS && Triple.isTargetAEABI());
   if (Args.hasFlag(options::OPT_fshort_enums, options::OPT_fno_short_enums,
-                   TC.getArch() == llvm::Triple::hexagon || Triple.isOSzOS()))
+                   DefaultShortEnums))
     CmdArgs.push_back("-fshort-enums");
 
   RenderCharacterOptions(Args, AuxTriple ? *AuxTriple : RawTriple, CmdArgs);

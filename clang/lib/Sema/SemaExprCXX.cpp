@@ -1401,7 +1401,9 @@ bool Sema::CheckCXXThisCapture(SourceLocation Loc, const bool Explicit,
 }
 
 ExprResult Sema::ActOnCXXThis(SourceLocation Loc) {
-  if (getLangOpts().CPlus && !SourceMgr.isInSystemHeader(Loc)) {
+  const auto *CurMD = dyn_cast_or_null<CXXMethodDecl>(CurContext);
+  if (getLangOpts().CPlus && !(CurMD && CurMD->isImplicit()) &&
+      !SourceMgr.isInSystemHeader(Loc)) {
     unsigned DiagID = Diags.getCustomDiagID(DiagnosticsEngine::Error,
                                             "'this' is forbidden in C+");
     Diag(Loc, DiagID);
