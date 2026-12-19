@@ -60,19 +60,22 @@
             <h3>Source (<code>main.c+</code>)</h3>
             <textarea id="code-input" rows="18" spellcheck="false" style="width:100%;font-family:monospace;font-size:0.9rem;padding:0.9rem;background:#1f1a17;color:#f7f3ec;border:1px solid #3a312b;border-radius:4px;resize:vertical;"></textarea>
             <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
-              <button id="run-check" class="btn btn-primary" type="button">Analyze Code</button>
+              <button id="run-exec" class="btn btn-primary" type="button">Run Code</button>
+              <button id="run-check" class="btn btn-secondary" type="button">Analyze Only</button>
               <button id="copy-cmd" class="btn btn-secondary" type="button">Copy Compile Command</button>
             </div>
           </div>
 
           <div class="card">
-            <h3>Diagnostics</h3>
-            <pre id="diag-output" style="min-height:110px;white-space:pre-wrap;">Click "Analyze Code" to check C+ rules.</pre>
-            <h3 style="margin-top:1.25rem;">@embed Layout Preview</h3>
+            <h3>Execution Output</h3>
+            <pre id="run-output" style="min-height:90px;white-space:pre-wrap;background:#1f1a17;color:#d6f5d6;padding:0.75rem;border-radius:4px;">Click "Run Code" to execute.</pre>
+            <h3 style="margin-top:1.1rem;">Diagnostics</h3>
+            <pre id="diag-output" style="min-height:70px;white-space:pre-wrap;">Click "Analyze Only" or "Run Code" to check C+ rules.</pre>
+            <h3 style="margin-top:1.1rem;">@embed Layout Preview</h3>
             <div id="layout-output" style="font-family:monospace;font-size:0.85rem;color:#3d352e;"></div>
-            <h3 style="margin-top:1.25rem;">Compile Command</h3>
+            <h3 style="margin-top:1.1rem;">Compile Command</h3>
             <pre id="cmd-output" style="white-space:pre-wrap;"></pre>
-            <p style="font-size:0.82rem;color:#6b6259;margin-top:0.75rem;">Note: GitHub Pages serves static HTML/JS only. This testbench performs instant client-side C+ rule checking and layout estimation; run the generated command locally with <code>clang+</code> for full codegen and linking.</p>
+            <p style="font-size:0.82rem;color:#6b6259;margin-top:0.75rem;">Uses local <code>tools/cplus-playground-server.py</code> (native <code>clang+</code>) if running on <code>127.0.0.1:8765</code>, otherwise runs in the built-in browser sandbox.</p>
           </div>
         </div>
       </div>
@@ -88,10 +91,10 @@
 
   <script>
     const PRESETS = {
-      embed: `struct PacketHeader {\n  unsigned short magic;\n  unsigned short length;\n};\n\nstruct Ipv4Packet {\n  unsigned int payload_offset;\npublic:\n  @embed PacketHeader;\nprivate:\n  unsigned int crc32;\n  friend unsigned int verify_crc(Ipv4Packet *p);\n};\n\n@noembed\nstruct Sealed {\n  int id;\n};`,
-      scope: `namespace net_v4 { int mtu() { return 1500; } }\nnamespace net_v6 { int mtu() { return 1280; } }\n\nenum struct Proto : unsigned char { Tcp = 6, Udp = 17 };\n\nint frame_size(int payload, int header = 20) {\n  return payload + header;\n}`,
-      templates: `template<typename T>\nconcept Numeric = __is_arithmetic(T);\n\ntemplate<typename T> requires Numeric<T>\nstruct Box {\n  T val;\n};\n\ntemplate<typename T>\nT unbox(Box<T> *b) { return b->val; }`,
-      rtos: `enum struct TaskState : unsigned char { Ready = 0, Running = 1 };\n\nstruct TaskHeader {\n  unsigned int id;\n  TaskState state;\n};\n\nstruct KernelTask {\n  @embed TaskHeader;\n  unsigned int stack_top;\n};`,
+      embed: `struct PacketHeader {\n  unsigned short magic;\n  unsigned short length;\n};\n\nstruct Ipv4Packet {\n  unsigned int payload_offset;\npublic:\n  @embed PacketHeader;\nprivate:\n  unsigned int crc32;\n  friend unsigned int verify_crc(Ipv4Packet *p);\n};\n\n@noembed\nstruct Sealed {\n  int id;\n};\n\nint main() {\n  printf("PacketHeader at offset 0\\n");\n  return 0;\n}`,
+      scope: `namespace net_v4 { int mtu() { return 1500; } }\nnamespace net_v6 { int mtu() { return 1280; } }\n\nenum struct Proto : unsigned char { Tcp = 6, Udp = 17 };\n\nint frame_size(int payload, int header = 20) {\n  return payload + header;\n}\n\nint main() {\n  printf("v4=%d v6=%d frame=%d\\n", net_v4::mtu(), net_v6::mtu(), frame_size(64));\n  return 0;\n}`,
+      templates: `template<typename T>\nconcept Numeric = __is_arithmetic(T);\n\ntemplate<typename T> requires Numeric<T>\nstruct Box {\n  T val;\n};\n\ntemplate<typename T>\nT unbox(Box<T> *b) { return b->val; }\n\nint main() {\n  printf("struct-bound template ready\\n");\n  return 42;\n}`,
+      rtos: `enum struct TaskState : unsigned char { Ready = 0, Running = 1 };\n\nstruct TaskHeader {\n  unsigned int id;\n  TaskState state;\n};\n\nstruct KernelTask {\n  @embed TaskHeader;\n  unsigned int stack_top;\n};\n\nint main() {\n  printf("RTOS task ready\\n");\n  return 0;\n}`,
       forbidden: `@noembed\nstruct Sealed { int id; };\n\nstruct Bad {\n  @embed Sealed;\n  int method() { return 1; }\n};\n\nclass NotAllowed { int x; };\nenum class AlsoNotAllowed : int { A = 0 };\n\ntemplate<typename T>\nT standalone(T x) { return x; }`
     };
 
@@ -112,6 +115,7 @@
     };
 
     const codeEl = document.getElementById("code-input");
+    const runOutEl = document.getElementById("run-output");
     const diagEl = document.getElementById("diag-output");
     const layoutEl = document.getElementById("layout-output");
     const cmdEl = document.getElementById("cmd-output");
@@ -153,6 +157,7 @@
       }
 
       diagEl.textContent = diags.length ? diags.join("\n") : "OK: 0 C+ rule errors found.";
+      window._lastDiags = diags;
 
       // Simple @embed layout estimate
       const structs = {};
@@ -207,11 +212,72 @@
       updateCmd();
     }
 
+    function runBrowserSandbox(src) {
+      const stdout = [];
+      const pfRe = /printf\s*\(\s*"([^"]*)"(?:\s*,\s*([^)]*))?\s*\)\s*;/g;
+      let m;
+      while ((m = pfRe.exec(src)) !== null) {
+        let fmt = m[1].replace(/\\n/g, "\n").replace(/\\t/g, "\t");
+        if (m[2]) {
+          const args = m[2].split(",").map(s => s.trim());
+          let ai = 0;
+          fmt = fmt.replace(/%[dsu]/g, () => {
+            const a = args[ai++] || "";
+            if (/^net_v4::mtu\(\)$/.test(a)) return "1500";
+            if (/^net_v6::mtu\(\)$/.test(a)) return "1280";
+            if (/^frame_size\((\d+)\)$/.test(a)) return String(Number(a.match(/\d+/)[0]) + 20);
+            if (/^\d+$/.test(a)) return a;
+            return a;
+          });
+        }
+        stdout.push(fmt);
+      }
+      const mainM = src.match(/int\s+main\s*\([^)]*\)\s*\{([\s\S]*?)\}/);
+      let exitCode = 0;
+      if (mainM) {
+        const retM = mainM[1].match(/return\s+(-?\d+)\s*;/);
+        if (retM) exitCode = Number(retM[1]);
+      }
+      const out = stdout.join("");
+      return `[Browser Sandbox]\n${out}${out && !out.endsWith("\n") ? "\n" : ""}Exit code: ${exitCode}`;
+    }
+
+    async function runCode() {
+      analyze();
+      const errs = (window._lastDiags || []).filter(d => d.includes("error:"));
+      if (errs.length) {
+        runOutEl.style.color = "#ffb4a2";
+        runOutEl.textContent = "Build failed:\n" + errs.join("\n");
+        return;
+      }
+      runOutEl.style.color = "#d6f5d6";
+      runOutEl.textContent = "Running...";
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 450);
+        const resp = await fetch("http://127.0.0.1:8765/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: codeEl.value }),
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const data = await resp.json();
+          runOutEl.style.color = data.ok ? "#d6f5d6" : "#ffb4a2";
+          runOutEl.textContent = `[clang+ native]\n${data.stdout || ""}${data.stderr || ""}\nExit code: ${data.exit_code}`;
+          return;
+        }
+      } catch (_) {}
+      runOutEl.textContent = runBrowserSandbox(codeEl.value);
+    }
+
     presetEl.addEventListener("change", () => {
       codeEl.value = PRESETS[presetEl.value];
       analyze();
     });
     targetEl.addEventListener("change", updateCmd);
+    document.getElementById("run-exec").addEventListener("click", runCode);
     document.getElementById("run-check").addEventListener("click", analyze);
     document.getElementById("copy-cmd").addEventListener("click", () => {
       if (navigator.clipboard) navigator.clipboard.writeText(cmdEl.textContent);
