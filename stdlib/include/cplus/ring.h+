@@ -1,0 +1,79 @@
+#ifndef CPLUS_STDLIB_RING_H
+#define CPLUS_STDLIB_RING_H
+
+#include "types.h+"
+
+namespace cp {
+
+template <typename T, usize N>
+struct RingBuf {
+private:
+  T buf[N];
+  usize head;
+  usize tail;
+  usize count;
+
+  template <typename U, usize M>
+  friend void ring_init(RingBuf<U, M> *r);
+  template <typename U, usize M>
+  friend bool ring_push(RingBuf<U, M> *r, U val);
+  template <typename U, usize M>
+  friend bool ring_pop(RingBuf<U, M> *r, U *out);
+  template <typename U, usize M>
+  friend usize ring_len(const RingBuf<U, M> *r);
+  template <typename U, usize M>
+  friend bool ring_empty(const RingBuf<U, M> *r);
+  template <typename U, usize M>
+  friend bool ring_full(const RingBuf<U, M> *r);
+};
+
+template <typename U, usize M>
+inline void ring_init(RingBuf<U, M> *r) {
+  r->head = 0;
+  r->tail = 0;
+  r->count = 0;
+}
+
+template <typename U, usize M>
+inline bool ring_push(RingBuf<U, M> *r, U val) {
+  if (r->count >= M)
+    return false;
+  r->buf[r->head] = val;
+  r->head = (r->head + 1u);
+  if (r->head >= M)
+    r->head = 0;
+  r->count += 1u;
+  return true;
+}
+
+template <typename U, usize M>
+inline bool ring_pop(RingBuf<U, M> *r, U *out) {
+  if (r->count == 0u)
+    return false;
+  if (out)
+    *out = r->buf[r->tail];
+  r->tail = (r->tail + 1u);
+  if (r->tail >= M)
+    r->tail = 0;
+  r->count -= 1u;
+  return true;
+}
+
+template <typename U, usize M>
+inline usize ring_len(const RingBuf<U, M> *r) {
+  return r->count;
+}
+
+template <typename U, usize M>
+inline bool ring_empty(const RingBuf<U, M> *r) {
+  return r->count == 0u;
+}
+
+template <typename U, usize M>
+inline bool ring_full(const RingBuf<U, M> *r) {
+  return r->count >= M;
+}
+
+} // namespace cp
+
+#endif

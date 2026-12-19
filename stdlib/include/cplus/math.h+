@@ -1,0 +1,31 @@
+#ifndef CPLUS_STDLIB_MATH_H
+#define CPLUS_STDLIB_MATH_H
+
+#include "types.h+"
+
+namespace cp {
+
+constexpr i32 abs_i32(i32 v) { return v < 0 ? -v : v; }
+constexpr i32 min_i32(i32 a, i32 b) { return a < b ? a : b; }
+constexpr i32 max_i32(i32 a, i32 b) { return a > b ? a : b; }
+
+constexpr i32 clamp_i32(i32 v, i32 lo, i32 hi) {
+  return v < lo ? lo : (v > hi ? hi : v);
+}
+
+constexpr u32 clamp_u32(u32 v, u32 lo, u32 hi) {
+  return v < lo ? lo : (v > hi ? hi : v);
+}
+
+constexpr u32 gcd_u32(u32 a, u32 b) {
+  while (b != 0u) {
+    u32 t = b;
+    b = a % b;
+    a = t;
+  }
+  return a;
+}
+
+} // namespace cp
+
+#endif

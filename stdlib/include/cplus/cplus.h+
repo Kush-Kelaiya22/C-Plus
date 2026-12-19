@@ -1,0 +1,15 @@
+#ifndef CPLUS_STDLIB_CPLUS_H
+#define CPLUS_STDLIB_CPLUS_H
+
+#include "types.h+"
+#include "mem.h+"
+#include "bits.h+"
+#include "math.h+"
+#include "slice.h+"
+#include "ring.h+"
+#include "result.h+"
+#if __STDC_HOSTED__
+#include "io.h+"
+#endif
+
+#endif

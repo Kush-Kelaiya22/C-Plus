@@ -1,0 +1,41 @@
+#ifndef CPLUS_STDLIB_SLICE_H
+#define CPLUS_STDLIB_SLICE_H
+
+#include "types.h+"
+
+namespace cp {
+
+template <typename T>
+struct Slice {
+  T *ptr;
+  usize len;
+};
+
+template <typename T>
+inline void slice_init(Slice<T> *s, T *ptr, usize len) {
+  s->ptr = ptr;
+  s->len = len;
+}
+
+template <typename T>
+inline T *slice_at(Slice<T> *s, usize idx) {
+  if (!s || idx >= s->len)
+    return nullptr;
+  return &s->ptr[idx];
+}
+
+template <typename T>
+inline Slice<T> slice_sub(Slice<T> *s, usize start, usize count) {
+  if (!s || start >= s->len) {
+    Slice<T> empty = {nullptr, 0};
+    return empty;
+  }
+  usize avail = s->len - start;
+  usize n = count < avail ? count : avail;
+  Slice<T> sub = {s->ptr + start, n};
+  return sub;
+}
+
+} // namespace cp
+
+#endif

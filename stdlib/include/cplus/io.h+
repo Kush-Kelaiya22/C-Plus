@@ -1,0 +1,18 @@
+#ifndef CPLUS_STDLIB_IO_H
+#define CPLUS_STDLIB_IO_H
+
+#if __STDC_HOSTED__
+#include <stdio.h>
+#include "types.h+"
+
+namespace cp {
+
+inline void puts(const char *s) { ::fputs(s, stdout); }
+inline void put_i32(i32 v) { ::printf("%d", v); }
+inline void put_u32(u32 v) { ::printf("%u", v); }
+inline void put_hex32(u32 v) { ::printf("0x%08x", v); }
+
+} // namespace cp
+#endif
+
+#endif

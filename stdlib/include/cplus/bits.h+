@@ -1,0 +1,20 @@
+#ifndef CPLUS_STDLIB_BITS_H
+#define CPLUS_STDLIB_BITS_H
+
+#include "types.h+"
+
+namespace cp {
+
+constexpr u32 bit(u32 shift) { return (u32)1u << shift; }
+constexpr u32 set_bit(u32 v, u32 shift) { return v | bit(shift); }
+constexpr u32 clear_bit(u32 v, u32 shift) { return v & ~bit(shift); }
+constexpr u32 toggle_bit(u32 v, u32 shift) { return v ^ bit(shift); }
+constexpr bool has_bit(u32 v, u32 shift) { return (v & bit(shift)) != 0u; }
+
+constexpr bool is_pow2(usize v) { return v != 0 && (v & (v - 1)) == 0; }
+constexpr usize align_down(usize v, usize a) { return v & ~(a - 1); }
+constexpr usize align_up(usize v, usize a) { return (v + a - 1) & ~(a - 1); }
+
+} // namespace cp
+
+#endif

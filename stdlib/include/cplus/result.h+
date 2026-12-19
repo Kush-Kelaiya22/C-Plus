@@ -1,0 +1,48 @@
+#ifndef CPLUS_STDLIB_RESULT_H
+#define CPLUS_STDLIB_RESULT_H
+
+#include "types.h+"
+
+namespace cp {
+
+enum struct ErrCode : u8 {
+  Ok = 0,
+  InvalidArg = 1,
+  OutOfRange = 2,
+  Overflow = 3,
+  Empty = 4,
+  Full = 5,
+  IoError = 6,
+};
+
+@noembed
+template <typename T>
+struct Result {
+  T value;
+  ErrCode err;
+};
+
+template <typename T>
+inline void res_set_ok(Result<T> *r, T value) {
+  r->value = value;
+  r->err = ErrCode::Ok;
+}
+
+template <typename T>
+inline void res_set_err(Result<T> *r, ErrCode err) {
+  r->err = err;
+}
+
+template <typename T>
+inline bool res_is_ok(const Result<T> *r) {
+  return r && r->err == ErrCode::Ok;
+}
+
+template <typename T>
+inline T res_unwrap_or(const Result<T> *r, T fallback) {
+  return res_is_ok(r) ? r->value : fallback;
+}
+
+} // namespace cp
+
+#endif
