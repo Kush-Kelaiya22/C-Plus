@@ -1,0 +1,108 @@
+#ifndef CPLUS_STDLIB_ALGO_H
+#define CPLUS_STDLIB_ALGO_H
+
+#include "slice.h+"
+#include "types.h+"
+
+namespace cp {
+
+// Compile-time CRC-32 lookup table (IEEE 802.3 polynomial 0xEDB88320)
+struct Crc32Table {
+  u32 entries[256];
+};
+
+consteval Crc32Table make_crc32_table() {
+  Crc32Table t = {};
+  for (u32 i = 0; i < 256u; ++i) {
+    u32 c = i;
+    for (u32 k = 0; k < 8u; ++k)
+      c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+    t.entries[i] = c;
+  }
+  return t;
+}
+
+constexpr Crc32Table kCrc32Table = make_crc32_table();
+
+inline u32 crc32(const u8 *data, usize len, u32 seed = 0xFFFFFFFFu) {
+  u32 c = seed;
+  for (usize i = 0; i < len; ++i)
+    c = kCrc32Table.entries[(c ^ data[i]) & 0xFFu] ^ (c >> 8);
+  return c ^ 0xFFFFFFFFu;
+}
+
+// Compile-time FNV-1a 32-bit hash
+constexpr u32 fnv1a_32(const char *s, u32 hash = 2166136261u) {
+  return (!s || *s == '\0')
+             ? hash
+             : fnv1a_32(s + 1, (hash ^ (u32)(u8)(*s)) * 16777619u);
+}
+
+// Slice algorithms
+inline void slice_sort_u32(Slice<u32> *s) {
+  if (!s || s->len < 2)
+    return;
+  for (usize i = 1; i < s->len; ++i) {
+    u32 key = s->ptr[i];
+    usize j = i;
+    while (j > 0 && s->ptr[j - 1] > key) {
+      s->ptr[j] = s->ptr[j - 1];
+      --j;
+    }
+    s->ptr[j] = key;
+  }
+}
+
+inline isize slice_bsearch_u32(const Slice<u32> *s, u32 target) {
+  if (!s || s->len == 0)
+    return -1;
+  usize lo = 0;
+  usize hi = s->len;
+  while (lo < hi) {
+    usize mid = lo + ((hi - lo) >> 1);
+    u32 v = s->ptr[mid];
+    if (v == target)
+      return (isize)mid;
+    if (v < target)
+      lo = mid + 1;
+    else
+      hi = mid;
+  }
+  return -1;
+}
+
+inline u32 slice_sum_u32(const Slice<u32> *s) {
+  if (!s)
+    return 0u;
+  u32 acc = 0u;
+  for (usize i = 0; i < s->len; ++i)
+    acc += s->ptr[i];
+  return acc;
+}
+
+template <typename T>
+inline void slice_fill(Slice<T> *s, T val) {
+  if (!s)
+    return;
+  for (usize i = 0; i < s->len; ++i)
+    s->ptr[i] = val;
+}
+
+template <typename T>
+inline void slice_reverse(Slice<T> *s) {
+  if (!s || s->len < 2)
+    return;
+  usize i = 0;
+  usize j = s->len - 1;
+  while (i < j) {
+    T tmp = s->ptr[i];
+    s->ptr[i] = s->ptr[j];
+    s->ptr[j] = tmp;
+    ++i;
+    --j;
+  }
+}
+
+} // namespace cp
+
+#endif

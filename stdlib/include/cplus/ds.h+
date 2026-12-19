@@ -1,0 +1,150 @@
+#ifndef CPLUS_STDLIB_DS_H
+#define CPLUS_STDLIB_DS_H
+
+#include "types.h+"
+
+namespace cp {
+
+// Fixed-capacity zero-heap vector
+template <typename T, usize N>
+struct FixedVec {
+private:
+  T data[N];
+  usize count;
+
+  template <typename U, usize M>
+  friend void vec_init(FixedVec<U, M> *v);
+  template <typename U, usize M>
+  friend bool vec_push(FixedVec<U, M> *v, U val);
+  template <typename U, usize M>
+  friend bool vec_pop(FixedVec<U, M> *v, U *out);
+  template <typename U, usize M>
+  friend U *vec_get(FixedVec<U, M> *v, usize idx);
+  template <typename U, usize M>
+  friend usize vec_len(const FixedVec<U, M> *v);
+  template <typename U, usize M>
+  friend void vec_clear(FixedVec<U, M> *v);
+};
+
+template <typename U, usize M>
+inline void vec_init(FixedVec<U, M> *v) {
+  v->count = 0;
+}
+
+template <typename U, usize M>
+inline bool vec_push(FixedVec<U, M> *v, U val) {
+  if (v->count >= M)
+    return false;
+  v->data[v->count++] = val;
+  return true;
+}
+
+template <typename U, usize M>
+inline bool vec_pop(FixedVec<U, M> *v, U *out) {
+  if (v->count == 0)
+    return false;
+  U val = v->data[--v->count];
+  if (out)
+    *out = val;
+  return true;
+}
+
+template <typename U, usize M>
+inline U *vec_get(FixedVec<U, M> *v, usize idx) {
+  return (idx < v->count) ? &v->data[idx] : nullptr;
+}
+
+template <typename U, usize M>
+inline usize vec_len(const FixedVec<U, M> *v) {
+  return v->count;
+}
+
+template <typename U, usize M>
+inline void vec_clear(FixedVec<U, M> *v) {
+  v->count = 0;
+}
+
+// Fixed-size compile-time BitSet
+template <usize N>
+struct BitSet {
+private:
+  u32 words[(N + 31u) / 32u];
+
+  template <usize M>
+  friend void bitset_clear_all(BitSet<M> *b);
+  template <usize M>
+  friend void bitset_set(BitSet<M> *b, usize idx);
+  template <usize M>
+  friend void bitset_clear(BitSet<M> *b, usize idx);
+  template <usize M>
+  friend bool bitset_test(const BitSet<M> *b, usize idx);
+  template <usize M>
+  friend usize bitset_count(const BitSet<M> *b);
+};
+
+template <usize M>
+inline void bitset_clear_all(BitSet<M> *b) {
+  for (usize i = 0; i < (M + 31u) / 32u; ++i)
+    b->words[i] = 0u;
+}
+
+template <usize M>
+inline void bitset_set(BitSet<M> *b, usize idx) {
+  if (idx < M)
+    b->words[idx >> 5] |= ((u32)1u << (idx & 31u));
+}
+
+template <usize M>
+inline void bitset_clear(BitSet<M> *b, usize idx) {
+  if (idx < M)
+    b->words[idx >> 5] &= ~((u32)1u << (idx & 31u));
+}
+
+template <usize M>
+inline bool bitset_test(const BitSet<M> *b, usize idx) {
+  if (idx >= M)
+    return false;
+  return (b->words[idx >> 5] & ((u32)1u << (idx & 31u))) != 0u;
+}
+
+template <usize M>
+inline usize bitset_count(const BitSet<M> *b) {
+  usize total = 0;
+  for (usize i = 0; i < (M + 31u) / 32u; ++i)
+    total += (usize)__builtin_popcountl((unsigned long)b->words[i]);
+  return total;
+}
+
+// Intrusive doubly-linked list node (designed for @embed at offset 0)
+struct IntrusiveNode {
+  IntrusiveNode *prev;
+  IntrusiveNode *next;
+};
+
+inline void list_init(IntrusiveNode *head) {
+  head->prev = head;
+  head->next = head;
+}
+
+inline bool list_empty(const IntrusiveNode *head) {
+  return head->next == head;
+}
+
+inline void list_push_back(IntrusiveNode *head, IntrusiveNode *node) {
+  IntrusiveNode *tail = head->prev;
+  node->next = head;
+  node->prev = tail;
+  tail->next = node;
+  head->prev = node;
+}
+
+inline void list_remove(IntrusiveNode *node) {
+  node->prev->next = node->next;
+  node->next->prev = node->prev;
+  node->prev = node;
+  node->next = node;
+}
+
+} // namespace cp
+
+#endif

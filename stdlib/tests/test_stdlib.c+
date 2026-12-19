@@ -72,6 +72,67 @@ int run_stdlib_tests(void) {
   if (cp::res_is_ok(&er) || cp::res_unwrap_or(&er, (cp::i32)-1) != -1)
     return 12;
 
+  // sys intrinsics
+  cp::nop();
+  cp::mem_barrier();
+  if (cp::unlikely(cp::likely(false)))
+    return 13;
+
+  // algo (compile-time CRC32 table + FNV-1a + slice ops)
+  static_assert(cp::fnv1a_32("cplus") != 0u, "fnv1a");
+  const cp::u8 msg[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+  if (cp::crc32(msg, 9) != 0xCBF43926u)
+    return 14;
+  cp::u32 nums[4] = {40u, 10u, 30u, 20u};
+  cp::Slice<cp::u32> ns;
+  cp::slice_init(&ns, nums, 4);
+  cp::slice_sort_u32(&ns);
+  if (cp::slice_bsearch_u32(&ns, 30u) != 2)
+    return 15;
+  if (cp::slice_sum_u32(&ns) != 100u)
+    return 16;
+  cp::slice_reverse(&ns);
+  if (nums[0] != 40u || nums[3] != 10u)
+    return 17;
+
+  // ds (FixedVec, BitSet, @embed IntrusiveNode)
+  cp::FixedVec<cp::u32, 4> fv;
+  cp::vec_init(&fv);
+  if (!cp::vec_push(&fv, (cp::u32)7u) || !cp::vec_push(&fv, (cp::u32)9u))
+    return 18;
+  cp::u32 vpop = 0;
+  if (!cp::vec_pop(&fv, &vpop) || vpop != 9u || cp::vec_len(&fv) != 1)
+    return 19;
+
+  cp::BitSet<64> bs;
+  cp::bitset_clear_all(&bs);
+  cp::bitset_set(&bs, 3);
+  cp::bitset_set(&bs, 40);
+  if (!cp::bitset_test(&bs, 3) || !cp::bitset_test(&bs, 40) || cp::bitset_count(&bs) != 2)
+    return 20;
+
+  struct TaskItem {
+    @embed cp::IntrusiveNode;
+    cp::u32 id;
+  };
+  cp::IntrusiveNode head;
+  TaskItem t1;
+  t1.id = 1u;
+  cp::list_init(&head);
+  cp::list_push_back(&head, &t1);
+  if (cp::list_empty(&head))
+    return 21;
+  cp::list_remove(&t1);
+  if (!cp::list_empty(&head))
+    return 22;
+
+#if defined(__linux__) && defined(__x86_64__) && __STDC_HOSTED__
+  if (cp::sys_getpid() <= 0)
+    return 23;
+  const char ok_msg[] = "stdlib+sys+algo+ds ok\n";
+  cp::sys_write(1, ok_msg, sizeof(ok_msg) - 1);
+#endif
+
 #if __STDC_HOSTED__
   cp::puts("stdlib ok: ");
   cp::put_i32(42);

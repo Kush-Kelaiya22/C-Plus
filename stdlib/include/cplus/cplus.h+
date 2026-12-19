@@ -8,6 +8,9 @@
 #include "slice.h+"
 #include "ring.h+"
 #include "result.h+"
+#include "sys.h+"
+#include "algo.h+"
+#include "ds.h+"
 #if __STDC_HOSTED__
 #include "io.h+"
 #endif

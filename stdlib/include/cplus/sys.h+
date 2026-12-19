@@ -1,0 +1,95 @@
+#ifndef CPLUS_STDLIB_SYS_H
+#define CPLUS_STDLIB_SYS_H
+
+#include "types.h+"
+
+namespace cp {
+
+// Branch-prediction and ordering hints
+constexpr bool likely(bool x) { return __builtin_expect(x, 1) != 0; }
+constexpr bool unlikely(bool x) { return __builtin_expect(x, 0) != 0; }
+inline void mem_barrier() { __asm__ volatile("" ::: "memory"); }
+
+// Volatile MMIO register accessors
+inline u32 mmio_read32(usize addr) { return *(volatile u32 *)addr; }
+inline void mmio_write32(usize addr, u32 val) { *(volatile u32 *)addr = val; }
+inline void mmio_set32(usize addr, u32 mask) { *(volatile u32 *)addr |= mask; }
+inline void mmio_clear32(usize addr, u32 mask) { *(volatile u32 *)addr &= ~mask; }
+
+// Target CPU intrinsics
+inline void nop() { __asm__ volatile("nop"); }
+
+#if defined(__arm__) || defined(__thumb__)
+inline void wfi() { __asm__ volatile("wfi" ::: "memory"); }
+inline void irq_disable() { __asm__ volatile("cpsid i" ::: "memory"); }
+inline void irq_enable() { __asm__ volatile("cpsie i" ::: "memory"); }
+#elif defined(__riscv)
+inline void wfi() { __asm__ volatile("wfi" ::: "memory"); }
+inline void irq_disable() { __asm__ volatile("csrci mstatus, 8" ::: "memory"); }
+inline void irq_enable() { __asm__ volatile("csrsi mstatus, 8" ::: "memory"); }
+#elif defined(__AVR__)
+inline void wfi() { __asm__ volatile("sleep" ::: "memory"); }
+inline void irq_disable() { __asm__ volatile("cli" ::: "memory"); }
+inline void irq_enable() { __asm__ volatile("sei" ::: "memory"); }
+#elif defined(__XTENSA__)
+inline void wfi() { __asm__ volatile("waiti 0" ::: "memory"); }
+inline void irq_disable() { __asm__ volatile("rsil a2, 15" ::: "a2", "memory"); }
+inline void irq_enable() { __asm__ volatile("rsil a2, 0" ::: "a2", "memory"); }
+#else
+inline void wfi() { __asm__ volatile("nop" ::: "memory"); }
+inline void irq_disable() { mem_barrier(); }
+inline void irq_enable() { mem_barrier(); }
+#endif
+
+// Direct Linux x86_64 syscall interface (zero libc dependency)
+#if defined(__linux__) && defined(__x86_64__)
+inline i64 syscall0(i64 num) {
+  i64 ret;
+  __asm__ volatile("syscall" : "=a"(ret) : "a"(num) : "rcx", "r11", "memory");
+  return ret;
+}
+
+inline i64 syscall1(i64 num, i64 a1) {
+  i64 ret;
+  __asm__ volatile("syscall"
+                   : "=a"(ret)
+                   : "a"(num), "D"(a1)
+                   : "rcx", "r11", "memory");
+  return ret;
+}
+
+inline i64 syscall2(i64 num, i64 a1, i64 a2) {
+  i64 ret;
+  __asm__ volatile("syscall"
+                   : "=a"(ret)
+                   : "a"(num), "D"(a1), "S"(a2)
+                   : "rcx", "r11", "memory");
+  return ret;
+}
+
+inline i64 syscall3(i64 num, i64 a1, i64 a2, i64 a3) {
+  i64 ret;
+  __asm__ volatile("syscall"
+                   : "=a"(ret)
+                   : "a"(num), "D"(a1), "S"(a2), "d"(a3)
+                   : "rcx", "r11", "memory");
+  return ret;
+}
+
+inline i64 sys_read(i32 fd, void *buf, usize len) {
+  return syscall3(0, (i64)fd, (i64)buf, (i64)len);
+}
+inline i64 sys_write(i32 fd, const void *buf, usize len) {
+  return syscall3(1, (i64)fd, (i64)buf, (i64)len);
+}
+inline i64 sys_open(const char *path, i32 flags, u32 mode) {
+  return syscall3(2, (i64)path, (i64)flags, (i64)mode);
+}
+inline i64 sys_close(i32 fd) { return syscall1(3, (i64)fd); }
+inline i64 sys_getpid() { return syscall0(39); }
+inline void sys_exit(i32 code) { syscall1(60, (i64)code); }
+#endif
+
+} // namespace cp
+
+#endif
