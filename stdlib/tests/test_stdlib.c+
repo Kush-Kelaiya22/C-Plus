@@ -52,9 +52,9 @@ int run_stdlib_tests(void) {
   cp::ring_init(&rb);
   if (!cp::ring_empty(&rb))
     return 6;
-  if (!cp::ring_push(&rb, 11u) || !cp::ring_push(&rb, 22u) || !cp::ring_push(&rb, 33u))
+  if (!cp::ring_push(&rb, (cp::u32)11u) || !cp::ring_push(&rb, (cp::u32)22u) || !cp::ring_push(&rb, (cp::u32)33u))
     return 7;
-  if (!cp::ring_full(&rb) || cp::ring_push(&rb, 44u))
+  if (!cp::ring_full(&rb) || cp::ring_push(&rb, (cp::u32)44u))
     return 8;
   cp::u32 out = 0;
   if (!cp::ring_pop(&rb, &out) || out != 11u)
@@ -64,12 +64,12 @@ int run_stdlib_tests(void) {
 
   // result
   cp::Result<cp::i32> ok;
-  cp::res_set_ok(&ok, 42);
+  cp::res_set_ok(&ok, (cp::i32)42);
   cp::Result<cp::i32> er;
   cp::res_set_err(&er, cp::ErrCode::Empty);
-  if (!cp::res_is_ok(&ok) || cp::res_unwrap_or(&ok, -1) != 42)
+  if (!cp::res_is_ok(&ok) || cp::res_unwrap_or(&ok, (cp::i32)-1) != 42)
     return 11;
-  if (cp::res_is_ok(&er) || cp::res_unwrap_or(&er, -1) != -1)
+  if (cp::res_is_ok(&er) || cp::res_unwrap_or(&er, (cp::i32)-1) != -1)
     return 12;
 
 #if __STDC_HOSTED__
