@@ -5,6 +5,7 @@
 // RUN: %clang -fsyntax-only %s
 // RUN: %clangxx -fsyntax-only %s
 // RUN: %clang -DPLAIN_C -x c -fsyntax-only %s
+// RUN: clang+ -DPLAIN_C -x c -fsyntax-only %s
 
 // ERR: error: unsupported option '-fcplus'
 

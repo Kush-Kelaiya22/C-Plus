@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Playground &mdash; C+ Language</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="brand">C+ <span class="brand-tag">2026.12</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="reference.html">Reference</a>
+        <a href="examples.html">Examples</a>
+        <a href="playground.html" class="active">Playground</a>
+        <a href="install.html">Install &amp; Editors</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Interactive Testbench</p>
+        <h1>C+ Playground</h1>
+        <p class="lede">Client-side rule checker, <code>@embed</code> offset-0 layout visualizer, and target compile-command generator running right in your browser on GitHub Pages.</p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="two-col" style="margin-bottom: 1.5rem;">
+          <div class="card">
+            <h3>Preset</h3>
+            <select id="preset-select" style="width:100%;padding:0.6rem;font-family:inherit;border:1px solid #d5cbbd;background:#fff;border-radius:4px;">
+              <option value="embed">@embed &amp; @noembed Layout</option>
+              <option value="scope">Namespaces &amp; enum struct</option>
+              <option value="templates">Templates &amp; Concepts</option>
+              <option value="rtos">Bare-Metal RTOS</option>
+              <option value="forbidden">Forbidden Constructs Check</option>
+            </select>
+          </div>
+          <div class="card">
+            <h3>Target</h3>
+            <select id="target-select" style="width:100%;padding:0.6rem;font-family:inherit;border:1px solid #d5cbbd;background:#fff;border-radius:4px;">
+              <option value="x86_64">x86_64 Linux</option>
+              <option value="m33">ARM Cortex-M33 (STM32H562)</option>
+              <option value="m0p">ARM Cortex-M0+ (Arduino Zero / RP2040)</option>
+              <option value="rv32">RISC-V (ESP32-C6)</option>
+              <option value="avr">AVR (Arduino Uno)</option>
+              <option value="xtensa">Xtensa (ESP32)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Source (<code>main.c+</code>)</h3>
+            <textarea id="code-input" rows="18" spellcheck="false" style="width:100%;font-family:monospace;font-size:0.9rem;padding:0.9rem;background:#1f1a17;color:#f7f3ec;border:1px solid #3a312b;border-radius:4px;resize:vertical;"></textarea>
+            <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;">
+              <button id="run-check" class="btn btn-primary" type="button">Analyze Code</button>
+              <button id="copy-cmd" class="btn btn-secondary" type="button">Copy Compile Command</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Diagnostics</h3>
+            <pre id="diag-output" style="min-height:110px;white-space:pre-wrap;">Click "Analyze Code" to check C+ rules.</pre>
+            <h3 style="margin-top:1.25rem;">@embed Layout Preview</h3>
+            <div id="layout-output" style="font-family:monospace;font-size:0.85rem;color:#3d352e;"></div>
+            <h3 style="margin-top:1.25rem;">Compile Command</h3>
+            <pre id="cmd-output" style="white-space:pre-wrap;"></pre>
+            <p style="font-size:0.82rem;color:#6b6259;margin-top:0.75rem;">Note: GitHub Pages serves static HTML/JS only. This testbench performs instant client-side C+ rule checking and layout estimation; run the generated command locally with <code>clang+</code> for full codegen and linking.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>C+ Language &amp; Compiler &middot; Clang/LLVM 23.1.7</span>
+      <span>x86_64 &middot; ARM &middot; RISC-V &middot; AVR &middot; Xtensa</span>
+    </div>
+  </footer>
+
+  <script>
+    const PRESETS = {
+      embed: `struct PacketHeader {\n  unsigned short magic;\n  unsigned short length;\n};\n\nstruct Ipv4Packet {\n  unsigned int payload_offset;\npublic:\n  @embed PacketHeader;\nprivate:\n  unsigned int crc32;\n  friend unsigned int verify_crc(Ipv4Packet *p);\n};\n\n@noembed\nstruct Sealed {\n  int id;\n};`,
+      scope: `namespace net_v4 { int mtu() { return 1500; } }\nnamespace net_v6 { int mtu() { return 1280; } }\n\nenum struct Proto : unsigned char { Tcp = 6, Udp = 17 };\n\nint frame_size(int payload, int header = 20) {\n  return payload + header;\n}`,
+      templates: `template<typename T>\nconcept Numeric = __is_arithmetic(T);\n\ntemplate<typename T> requires Numeric<T>\nstruct Box {\n  T val;\n};\n\ntemplate<typename T>\nT unbox(Box<T> *b) { return b->val; }`,
+      rtos: `enum struct TaskState : unsigned char { Ready = 0, Running = 1 };\n\nstruct TaskHeader {\n  unsigned int id;\n  TaskState state;\n};\n\nstruct KernelTask {\n  @embed TaskHeader;\n  unsigned int stack_top;\n};`,
+      forbidden: `@noembed\nstruct Sealed { int id; };\n\nstruct Bad {\n  @embed Sealed;\n  int method() { return 1; }\n};\n\nclass NotAllowed { int x; };\nenum class AlsoNotAllowed : int { A = 0 };\n\ntemplate<typename T>\nT standalone(T x) { return x; }`
+    };
+
+    const TARGET_CMDS = {
+      x86_64: "clang+ -fuse-ld=lld main.c+ -o main",
+      m33: "arm-none-eabi-clang+ -mcpu=cortex-m33 -mthumb -nostdlib -nostdinc -ffreestanding -T stm32.ld main.c+ -o fw.elf",
+      m0p: "arm-none-eabi-clang+ -mcpu=cortex-m0plus -mthumb -nostdlib -nostdinc -ffreestanding -T samd21.ld main.c+ -o fw.elf",
+      rv32: "riscv32-unknown-elf-clang+ -march=rv32imac -mabi=ilp32 -nostdlib -nostdinc -ffreestanding -T esp32c6.ld main.c+ -o fw.elf",
+      avr: "avr-clang+ -mmcu=atmega328p -nostdlib -nostdinc -ffreestanding -c main.c+ -o main.o",
+      xtensa: "xtensa-esp32-elf-clang+ -nostdlib -nostdinc -ffreestanding -c main.c+ -o main.o"
+    };
+
+    const TYPE_SIZES = {
+      "bool": 1, "char": 1, "unsigned char": 1, "signed char": 1, "int8_t": 1, "uint8_t": 1,
+      "short": 2, "unsigned short": 2, "int16_t": 2, "uint16_t": 2,
+      "int": 4, "unsigned int": 4, "float": 4, "int32_t": 4, "uint32_t": 4,
+      "long": 8, "unsigned long": 8, "double": 8, "int64_t": 8, "uint64_t": 8
+    };
+
+    const codeEl = document.getElementById("code-input");
+    const diagEl = document.getElementById("diag-output");
+    const layoutEl = document.getElementById("layout-output");
+    const cmdEl = document.getElementById("cmd-output");
+    const presetEl = document.getElementById("preset-select");
+    const targetEl = document.getElementById("target-select");
+
+    function updateCmd() {
+      cmdEl.textContent = TARGET_CMDS[targetEl.value] || TARGET_CMDS.x86_64;
+    }
+
+    function analyze() {
+      const src = codeEl.value;
+      const lines = src.split("\n");
+      const diags = [];
+      const noembed = new Set();
+
+      for (let i = 0; i < lines.length; i++) {
+        if (/@noembed\b/.test(lines[i])) {
+          for (let j = i; j < Math.min(lines.length, i + 3); j++) {
+            const m = lines[j].match(/\bstruct\s+([A-Za-z_]\w*)/);
+            if (m) { noembed.add(m[1]); break; }
+          }
+        }
+      }
+
+      lines.forEach((ln, i) => {
+        const lno = i + 1;
+        if (/\benum\s+class\b/.test(ln)) diags.push(`line ${lno}: error: 'enum class' is forbidden in C+; use 'enum struct'`);
+        else if (/\bclass\s+[A-Za-z_]\w*/.test(ln)) diags.push(`line ${lno}: error: 'class' is removed in C+; use 'struct'`);
+        if (/\bvirtual\b/.test(ln)) diags.push(`line ${lno}: error: virtual functions are forbidden in C+ structs`);
+        if (/=\s*delete\b/.test(ln)) diags.push(`line ${lno}: error: '= delete' is forbidden in C+ structs`);
+        if (/\bthis\b/.test(ln)) diags.push(`line ${lno}: error: 'this' pointer is forbidden in C+`);
+        const em = ln.match(/@embed\s+([A-Za-z_]\w*)/);
+        if (em && noembed.has(em[1])) diags.push(`line ${lno}: error: cannot @embed '${em[1]}' because it is marked @noembed`);
+      });
+
+      if (/template\s*<[^>]+>\s*\n\s*[A-Za-z_][\w\s\*]*\s+[A-Za-z_]\w*\s*\((?![^)]*<)/.test(src) && !/friend\s/.test(src)) {
+        diags.push("warning: standalone function templates without a templated struct parameter are forbidden in C+");
+      }
+
+      diagEl.textContent = diags.length ? diags.join("\n") : "OK: 0 C+ rule errors found.";
+
+      // Simple @embed layout estimate
+      const structs = {};
+      const stRe = /struct\s+([A-Za-z_]\w*)\s*\{([^}]*)\}/g;
+      let m;
+      while ((m = stRe.exec(src)) !== null) {
+        const embeds = [];
+        const fields = [];
+        m[2].split(";").forEach(raw => {
+          const stmt = raw.replace(/\b(public|protected|private)\s*:/g, "").trim();
+          if (!stmt || stmt.startsWith("friend ")) return;
+          const em = stmt.match(/^@embed\s+([A-Za-z_]\w*)/);
+          if (em) embeds.push(em[1]);
+          else {
+            const fm = stmt.match(/^([A-Za-z_][\w\s\*]*?)\s+([A-Za-z_]\w*)$/);
+            if (fm) fields.push({ type: fm[1].trim(), name: fm[2] });
+          }
+        });
+        structs[m[1]] = { embeds, fields };
+      }
+
+      function sizeOf(name, seen = new Set()) {
+        if (seen.has(name) || !structs[name]) return 0;
+        seen.add(name);
+        let sz = 0;
+        for (const e of structs[name].embeds) sz += sizeOf(e, seen);
+        for (const f of structs[name].fields) sz += f.type.includes("*") ? 8 : (TYPE_SIZES[f.type] || 4);
+        return sz;
+      }
+
+      const embedStructs = Object.entries(structs).filter(([, s]) => s.embeds.length > 0);
+      if (!embedStructs.length) {
+        layoutEl.textContent = "No @embed structs detected in current snippet.";
+      } else {
+        const parts = embedStructs.map(([name, s]) => {
+          let off = 0;
+          const rows = [];
+          for (const e of s.embeds) {
+            const esz = sizeOf(e);
+            rows.push(`  +${off}: @embed ${e} (${esz} B)`);
+            off += esz;
+          }
+          for (const f of s.fields) {
+            const fsz = f.type.includes("*") ? 8 : (TYPE_SIZES[f.type] || 4);
+            rows.push(`  +${off}: ${f.type} ${f.name} (${fsz} B)`);
+            off += fsz;
+          }
+          return `struct ${name} (est. ${off} B):\n` + rows.join("\n");
+        });
+        layoutEl.innerHTML = "<pre style=\"margin:0;\">" + parts.join("\n\n").replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</pre>";
+      }
+      updateCmd();
+    }
+
+    presetEl.addEventListener("change", () => {
+      codeEl.value = PRESETS[presetEl.value];
+      analyze();
+    });
+    targetEl.addEventListener("change", updateCmd);
+    document.getElementById("run-check").addEventListener("click", analyze);
+    document.getElementById("copy-cmd").addEventListener("click", () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(cmdEl.textContent);
+    });
+
+    codeEl.value = PRESETS.embed;
+    analyze();
+  </script>
+</body>
+</html>

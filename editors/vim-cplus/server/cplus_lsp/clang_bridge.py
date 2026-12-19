@@ -1,5 +1,7 @@
+import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 from typing import Any
@@ -15,6 +17,67 @@ _SEVERITY_MAP = {
     "note": 3,
 }
 
+_FLAG_PREFIXES = ("-I", "-D", "-U", "--target=", "-mcpu=", "-march=", "-mabi=")
+_FLAG_EXACT = {"-nostdinc", "-ffreestanding", "-fshort-enums"}
+
+
+def _get_compile_flags_from_db(file_path: str) -> list[str]:
+    if not file_path:
+        return []
+    cur = os.path.dirname(os.path.abspath(file_path))
+    db_path = None
+    for _ in range(6):
+        for rel in ("compile_commands.json", os.path.join("build", "compile_commands.json")):
+            cand = os.path.join(cur, rel)
+            if os.path.isfile(cand):
+                db_path = cand
+                break
+        if db_path:
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur:
+            break
+        cur = parent
+    if not db_path:
+        return []
+    try:
+        with open(db_path, "r", encoding="utf-8") as fh:
+            entries = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    abs_target = os.path.realpath(file_path)
+    match = None
+    for entry in entries:
+        ef = entry.get("file", "")
+        ed = entry.get("directory", "")
+        ep = ef if os.path.isabs(ef) else os.path.join(ed, ef)
+        if os.path.realpath(ep) == abs_target:
+            match = entry
+            break
+    if not match and entries:
+        match = entries[0]
+    if not match:
+        return []
+    raw_args = match.get("arguments")
+    if raw_args is None:
+        cmd = match.get("command", "")
+        try:
+            raw_args = shlex.split(cmd)
+        except ValueError:
+            return []
+    out: list[str] = []
+    i = 0
+    while i < len(raw_args):
+        tok = raw_args[i]
+        if tok in ("-I", "-isystem", "-D", "-U") and i + 1 < len(raw_args):
+            out.extend([tok, raw_args[i + 1]])
+            i += 2
+            continue
+        if tok in _FLAG_EXACT or tok.startswith(_FLAG_PREFIXES):
+            out.append(tok)
+        i += 1
+    return out
+
 
 def _build_compile_args(
     compiler_path: str, file_path: str, include_paths: list[str]
@@ -25,6 +88,7 @@ def _build_compile_args(
         args.extend(["-I", file_dir])
     for inc in include_paths:
         args.extend(["-I", inc])
+    args.extend(_get_compile_flags_from_db(file_path))
     return args
 
 

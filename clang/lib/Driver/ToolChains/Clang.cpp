@@ -5235,9 +5235,12 @@ void Clang::ConstructJob(Compilation &C, const JobAction &JA,
   //
   // FIXME: Implement custom jobs for internal actions.
   CmdArgs.push_back("-cc1");
-  bool IsCPlus = D.CCCIsCPlus() || Args.hasArg(options::OPT_fcplus) ||
-                 Input.getType() == types::TY_CPlus ||
-                 Input.getType() == types::TY_CPlusHeader;
+  bool IsPlainCInput =
+      Input.getType() == types::TY_C || Input.getType() == types::TY_PP_C;
+  bool IsCPlus = !IsPlainCInput &&
+                 (D.CCCIsCPlus() || Args.hasArg(options::OPT_fcplus) ||
+                  Input.getType() == types::TY_CPlus ||
+                  Input.getType() == types::TY_CPlusHeader);
   if (IsCPlus) {
     CmdArgs.push_back("-fcplus");
     CmdArgs.push_back("-D__CPLUS__=202612L");

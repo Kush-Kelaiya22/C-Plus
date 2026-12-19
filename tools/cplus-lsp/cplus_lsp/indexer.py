@@ -562,6 +562,28 @@ class WorkspaceIndexer:
                 lno = end_lno + 1
                 continue
 
+            # Single-line struct definition: struct Name { ... };
+            struct_inline_m = re.match(r"^\s*struct\s+([A-Za-z_]\w*)\s*\{([^}]*)\}\s*;\s*$", stripped)
+            if struct_inline_m:
+                sname = struct_inline_m.group(1)
+                doc_line = pending_template_line if pending_template_line >= 0 else lno
+                doc = doc_before.get(doc_line, doc_before.get(lno, ""))
+                col = cline.find(sname)
+                fidx.structs.append(StructInfo(
+                    name=sname,
+                    template_params=pending_template,
+                    embeds=[],
+                    fields=[],
+                    friends=[],
+                    doc=doc,
+                    loc=LocationSpan(path, lno, max(0, col), lno, max(0, col) + len(sname)),
+                    is_definition=True,
+                ))
+                pending_template = []
+                pending_template_line = -1
+                lno += 1
+                continue
+
             # Struct definition or forward declaration
             struct_m = re.match(r"^\s*struct\s+([A-Za-z_]\w*)\s*(\{)?\s*(;)?\s*$", stripped)
             if struct_m:
@@ -606,6 +628,38 @@ class WorkspaceIndexer:
                     pending_template_line = -1
                     lno += 1
                     continue
+
+            # Single-line function definition: ret name(params) { ... }
+            func_inline_m = re.match(
+                r"^(?:(constexpr|consteval|inline|static|extern)\s+)*"
+                r"([A-Za-z_][\w:<>\s\*&]*?)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:requires\s+[^{;]+)?\s*\{.*\}\s*$",
+                stripped,
+            )
+            if func_inline_m and func_inline_m.group(3) not in _KEYWORDS and not stripped.startswith(("return ", "if ", "while ", "for ", "switch ")):
+                quals = [q for q in (func_inline_m.group(1),) if q]
+                ret_type = func_inline_m.group(2).strip()
+                fname = func_inline_m.group(3)
+                params = _parse_params(func_inline_m.group(4))
+                cur_ns = "::".join(n for n, _ in ns_stack)
+                doc_line = pending_template_line if pending_template_line >= 0 else lno
+                doc = doc_before.get(doc_line, doc_before.get(lno, ""))
+                col = cline.find(fname)
+                fidx.funcs.append(FuncInfo(
+                    name=fname,
+                    return_type=ret_type,
+                    params=params,
+                    template_params=pending_template,
+                    qualifiers=quals,
+                    namespace=cur_ns,
+                    doc=doc,
+                    loc=LocationSpan(path, lno, max(0, col), lno, max(0, col) + len(fname)),
+                    body_range=LocationSpan(path, lno, max(0, col), lno, len(lines[lno])),
+                    is_definition=True,
+                ))
+                pending_template = []
+                pending_template_line = -1
+                lno += 1
+                continue
 
             # Function declaration or definition
             func_m = re.match(
